@@ -5,7 +5,7 @@ function telaLogin() {
   $("app").innerHTML = `<div class="login inicio">
    <section class="portal marca"><picture class="marca-logo"><source srcset="marca-portal-escuro.webp" media="(prefers-color-scheme: dark)"><img src="marca-portal-claro.webp" alt="Portal Cell Store"></picture></section>
    <button type="button" class="cat-entrada" id="bcatpub"><span class="fan" aria-hidden="true"><img src="estampas/mini/PET-001.webp?r=2" alt=""><img src="estampas/mini/FLO-001.webp?r=2" alt=""><img src="estampas/mini/LUX-002.webp?r=2" alt=""></span><span class="tx"><span class="tag">Capinhas</span><b>Catálogo de estampas</b><small id="ncat">Estampas para personalizar</small></span><span class="seta">›</span></button>
-   <a class="cat-entrada fones" href="aparelhos/"><span class="fan" aria-hidden="true"><img src="aparelhos/fotos/redmi-note-15-1.webp" alt=""><img src="aparelhos/fotos/iphone-17-pro-1.webp" alt=""><img src="aparelhos/fotos/realme-14t-5g-1.webp" alt=""></span><span class="tx"><span class="tag">Celulares</span><b>Catálogo de aparelhos</b><small>Fichas e pedido pelo WhatsApp</small></span><span class="seta">›</span></a>
+   <button type="button" class="cat-entrada fones" id="bcel"><span class="fan" aria-hidden="true"><img src="aparelhos/fotos/redmi-note-15-1.webp" alt=""><img src="aparelhos/fotos/iphone-17-pro-1.webp" alt=""><img src="aparelhos/fotos/realme-14t-5g-1.webp" alt=""></span><span class="tx"><span class="tag">Celulares</span><b>Catálogo de celulares</b><small>Novos e seminovos · fichas e condições</small></span><span class="seta">›</span></button>
    <button type="button" class="cat-entrada sos" id="bsos"><span class="fan" aria-hidden="true"><img src="sos-celular.webp" alt=""><span class="sos-selo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg></span></span><span class="tx"><span class="tag">Conserto</span><b>SOS Celular</b><small>Buscamos, consertamos e devolvemos. Grátis.</small></span><span class="seta">›</span></button>
    <div class="inicio-rodape">${botaoInstalar("equipe-btn")}<button type="button" class="equipe-btn" id="bequipe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Área da equipe</button></div>
   </div>`;
@@ -13,6 +13,7 @@ function telaLogin() {
   $("bcatpub").onclick = () => catalogoPublico();
   $("bequipe").onclick = abrirLogin;
   $("bsos").onclick = abrirSos;
+  $("bcel").onclick = () => abrirCelulares();
   api.contarEstampas().then(n => { if (n && $("ncat")) $("ncat").textContent = `${n.toLocaleString("pt-BR")} estampas para personalizar`; }).catch(() => { });
 }
 
@@ -78,7 +79,7 @@ function telaLoja() {
     ${botaoInstalar("soft mini instalar-loja")}
     <div class="atalhos">
      <div class="atalho-col"><button type="button" class="atalho" id="atcat"><span class="fan" aria-hidden="true"><img src="estampas/mini/PET-001.webp?r=2" alt=""><img src="estampas/mini/FLO-001.webp?r=2" alt=""><img src="estampas/mini/LUX-002.webp?r=2" alt=""></span><b>Catálogo de estampas</b></button><button type="button" class="copiar-link" data-copiar-link="estampas">${ICON_COPIAR_LINK}Copiar link</button></div>
-     <div class="atalho-col"><a class="atalho fones" href="aparelhos/"><span class="fan" aria-hidden="true"><img src="aparelhos/fotos/redmi-note-15-1.webp" alt=""><img src="aparelhos/fotos/iphone-17-pro-1.webp" alt=""><img src="aparelhos/fotos/realme-14t-5g-1.webp" alt=""></span><b>Catálogo de aparelhos</b></a><button type="button" class="copiar-link" data-copiar-link="aparelhos">${ICON_COPIAR_LINK}Copiar link</button></div>
+     <div class="atalho-col"><button type="button" class="atalho fones" id="atcel"><span class="fan" aria-hidden="true"><img src="aparelhos/fotos/redmi-note-15-1.webp" alt=""><img src="aparelhos/fotos/iphone-17-pro-1.webp" alt=""><img src="aparelhos/fotos/realme-14t-5g-1.webp" alt=""></span><b>Catálogo de celulares</b></button><button type="button" class="copiar-link" data-copiar-link="aparelhos">${ICON_COPIAR_LINK}Copiar link</button></div>
     </div>
     ${chegando.map(r => { const n = S.pedidos.filter(p => p.romaneio_id === r.id).length; return `<div class="chegando"><b>Remessa ${nro(r.id)} a caminho: ${n} pedido${n > 1 ? "s" : ""}</b><span class="sub">Quando chegar, confira as capinhas e toque em recebi.</span><button class="btn primary" data-receber="${r.id}" style="padding:12px">Conferi e recebi</button></div>`; }).join("")}
     ${naLoja ? `<div class="card" style="border-color:var(--s-loja)"><b style="color:var(--s-loja)">${naLoja} pedido${naLoja > 1 ? "s" : ""} ${lojaEhOnline(S.perfil.loja_id) ? "já na loja de retirada" : "na loja"} esperando o cliente.</b><span class="sub">Use o botão “Avisar cliente” em cada pedido.</span></div>` : ""}
@@ -89,6 +90,7 @@ function telaLoja() {
    <div class="list">${lista.length ? lista.map(cardLoja).join("") : `<div class="empty">${q ? "Nenhum pedido encontrado com essa busca." : abaLoja === "andamento" ? "Nenhum pedido em andamento. Toque em <b>Fazer novo pedido</b> para começar." : "Os pedidos entregues aparecem aqui."}</div>`}</div>`;
   $("novo").onclick = () => { novoPedido(); tela = "novo"; desenhar(); scrollTo(0, 0); };
   $("atcat").onclick = () => catalogoPublico();
+  $("atcel").onclick = () => abrirCelulares();
   if ($("wpp")) $("wpp").onclick = () => toast("Em breve: este botão abre a conversa com a fábrica no WhatsApp.");
   const bl = $("bl"); bl.oninput = () => { buscaLoja = bl.value; const pos = bl.selectionStart; desenhar(); const n = $("bl"); n.focus(); n.setSelectionRange(pos, pos); };
   $$("[data-aba]").forEach(b => b.onclick = () => { if (abaLoja === b.dataset.aba) return; const ant = abaLoja; abaLoja = b.dataset.aba; navTela(() => { abaLoja = ant; desenhar(); }); desenhar(); });
@@ -251,13 +253,14 @@ async function garantirCatalogo() {
   })().finally(() => { carregandoCatalogo = null; });
   return carregandoCatalogo;
 }
-async function catalogoPublico(manter) {
+// abrirCod: abre direto a ficha dessa estampa (link .../#estampas/PET-012)
+async function catalogoPublico(manter, abrirCod) {
   if (!S.maisPedidas) api.maisPedidas().then(r => { S.maisPedidas = r || []; }).catch(() => { S.maisPedidas = []; });
   if (!S.catalogo.size) {
     toast("Abrindo o catálogo…", 1500);
     try { await garantirCatalogo(); } catch (e) { return erroTela(new Error("Não consegui abrir o catálogo. Confira a internet e tente de novo.")); }
   }
-  abrirCatalogo(cod => {
+  const verEstampa = cod => {
     const c = acharCat(cod); if (!c) return;
     subNivel(() => catalogoPublico(true)); // "voltar" da estampa volta para a coleção
     const nome = nomeColecao(c.codigo.split("-")[0], c.tema);
@@ -265,7 +268,9 @@ async function catalogoPublico(manter) {
       <img class="cat-grande" src="${imgDrive(c.arquivo_id, 600)}" alt="Estampa ${esc(c.codigo)}">
       <p class="hint" style="text-align:center;margin:0">Para pedir, informe o código:</p>
       <div class="cod-copiar"><span class="cod" id="vcod">${esc(c.codigo)}</span><button type="button" class="primary" id="vcopiar">${ICON_COPIAR}<span>Copiar</span></button></div>
-      ${papel() === "loja" ? `<button type="button" class="btn soft" id="vpedir">${ICON.mais} Fazer pedido com esta estampa</button>` : ""}`, () => {
+      ${papel() === "loja" ? `<button type="button" class="btn soft" id="vpedir">${ICON.mais} Fazer pedido com esta estampa</button>` : ""}
+      <button type="button" class="link" id="vlink">${ICON_COPIAR_LINK} Copiar link desta estampa</button>`, () => {
+      $("vlink").onclick = async () => { const l = URL_PORTAL + "#estampas/" + c.codigo; if (await copiarTexto(l)) toast("Link da estampa copiado! É só colar na conversa."); else modal(`<h2>Copie o link</h2><input value="${esc(l)}" id="lcop" readonly onclick="this.select()"><button class="btn soft" onclick="fecharModal()">Fechar</button>`, () => $("lcop").select()); };
       if ($("vpedir")) $("vpedir").onclick = () => { fecharModal(); setTimeout(() => { novoPedido(); w.codigo = c.codigo; tela = "novo"; desenhar(); scrollTo(0, 0); }, 80); }; // espera o "voltar" da janela antes de abrir o pedido
       $("vfechar").onclick = fecharModal; $("vvoltar").onclick = () => history.back();
       $("vcopiar").onclick = async () => {
@@ -273,7 +278,9 @@ async function catalogoPublico(manter) {
         else { const r = document.createRange(); r.selectNodeContents($("vcod")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast("Selecionei o código: é só copiar"); }
       };
     }, "box-ver");
-  }, manter === true, { detalhe: true });
+  };
+  abrirCatalogo(verEstampa, manter === true, { detalhe: true });
+  if (abrirCod) { if (acharCat(abrirCod)) verEstampa(acharCat(abrirCod).codigo); else toast("Essa estampa não está mais no catálogo. Veja as outras!", 4000); }
 }
 function msgCat() {
   const c = acharCat(w.codigo);

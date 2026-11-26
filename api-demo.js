@@ -173,6 +173,7 @@ function criarApiDemo() {
     },
     async salvarTema(t) { exigir("admin"); Object.assign(db.temas.find(x => x.pasta_id === t.pasta_id), t); avisar(); },
     async aparelhos() { exigir("admin"); return []; },
+    async aparelhosPublicos() { return []; },
     async salvarAparelho() { exigir("admin"); throw new Error("No modo demonstração os aparelhos não são salvos."); },
     async enviarFotoAparelho() { throw new Error("No modo demonstração não há onde guardar fotos."); },
     async inscreverPush() { throw new Error("No modo demonstração não há avisos no celular."); },

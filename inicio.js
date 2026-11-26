@@ -109,8 +109,16 @@ $("sair").onclick = async () => { limparNavegacao(); await api.sair(); S.perfil 
   ouvirMudancas();
   if (S.perfil) await iniciarSessao(); else desenhar();
   // link mandado ao cliente: .../#estampas abre direto o catálogo de estampas
-  if (location.hash === "#estampas") { history.replaceState(null, "", location.pathname + location.search); catalogoPublico(); }
-  if (location.hash === "#sos") { history.replaceState(null, "", location.pathname + location.search); abrirSos(); }
+  // links diretos de cada serviço (o vendedor manda no WhatsApp; abre sem app e sem senha):
+  //   #estampas · #estampas/PET-012 · #celulares · #celulares/galaxy-a07 · #sos
+  const dl = decodeURIComponent(location.hash).match(/^#(estampas|celulares|sos)(?:\/([^/?#]+))?$/i);
+  if (dl) {
+    history.replaceState(null, "", location.pathname + location.search);
+    const [, serv, item] = dl, qual = serv.toLowerCase();
+    if (qual === "estampas") catalogoPublico(false, item ? item.toUpperCase() : undefined);
+    else if (qual === "celulares") abrirCelulares(item ? item.toLowerCase() : undefined);
+    else abrirSos();
+  }
 })();
 
 /* ---------- versão nova publicada: recarrega sozinho (sem precisar de Ctrl+F5) ---------- */
@@ -122,7 +130,7 @@ async function conferirVersao() {
     if ((tela === "novo" && papel() === "loja") || !$("modal").hidden) return; // não interrompe quem está preenchendo
     if (ls.get("versao-tentada") === v) return; // já tentou esta versão: evita ficar recarregando em volta
     ls.set("versao-tentada", v);
-    location.replace(location.pathname + "?v=" + v);
+    location.replace(location.pathname + "?v=" + v + location.hash); // mantém o link direto (#celulares/...)
   } catch (e) { registrarErro("conferir versão nova", e); }
 }
 conferirVersao();

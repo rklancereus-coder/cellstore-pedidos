@@ -10,7 +10,7 @@ async function secAparelhos() {
   if (!aparelhosCache) aparelhosCache = await api.aparelhos();
   const L = aparelhosCache, ativos = L.filter(a => a.ativo).length;
   return `<section class="admin-sec"><h2>Aparelhos (${ativos} no catálogo${L.length > ativos ? ` · ${L.length - ativos} escondidos` : ""})</h2>
-   <p class="lead" style="margin:0">É o que aparece em <a href="aparelhos/" target="_blank" rel="noopener">Catálogo de aparelhos</a>. Preço vazio mostra "Sob consulta". Tirou de linha ou vendeu o último? Desmarque <b>No catálogo</b>: ele some do site, mas continua salvo aqui.</p>
+   <p class="lead" style="margin:0">É o que aparece em <a href="#" onclick="event.preventDefault(); abrirCelulares()">Catálogo de celulares</a>. Preço vazio mostra "Sob consulta". Tirou de linha ou vendeu o último? Desmarque <b>No catálogo</b>: ele some do site, mas continua salvo aqui.</p>
    <div class="acts"><button class="primary" id="apnovo">${ICON.mais} Novo aparelho</button></div>
    <div class="ap-lista">${L.map((a, i) => `<div class="ap-linha ${a.ativo ? "" : "off"}">
      <img src="${esc(apFoto(a.img))}" alt="" loading="lazy">

@@ -610,3 +610,62 @@ a.cat-entrada{text-decoration:none}
 
 /* logo da Cell Store no topo da área da equipe (antes ficava embutido no logo.css) */
 .logo{-webkit-mask:url(logo-mascara.webp) center/contain no-repeat;mask:url(logo-mascara.webp) center/contain no-repeat}
+
+/* ---------- Celulares (catálogo de aparelhos dentro do Portal) ---------- */
+.modal .box.box-cat.box-cel{grid-template-rows:auto auto auto minmax(0,1fr)}
+.cel-filtros{display:grid;gap:8px;min-width:0}
+.cel-filtros .pills button{padding:8px 14px;font-size:14px;border-radius:999px}
+.cel-marcas{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.cel-marcas::-webkit-scrollbar{display:none}
+.cel-marcas button{flex:none;padding:6px 12px;border-radius:999px;background:transparent;border:1.5px solid var(--line);color:var(--muted);font-weight:700;font-size:13px}
+.cel-marcas button.on{border-color:var(--accent);color:var(--accent)}
+.cel-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+@media (max-width:420px){.cel-grade{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
+.cel-card{position:relative;display:grid;gap:2px;align-content:start;text-align:left;background:var(--surface);border:2px solid var(--line);border-radius:var(--r-l);padding:8px 10px 12px;color:var(--fg);min-width:0}
+.cel-card:hover{border-color:var(--accent)}
+.cel-card .cel-foto{display:grid;place-items:center;aspect-ratio:1/1;border-radius:var(--r-m);margin-bottom:6px;background:radial-gradient(circle at 75% 15%,rgba(255,45,143,.28),transparent 55%),radial-gradient(circle at 20% 90%,rgba(62,230,255,.22),transparent 55%),var(--sunk)}
+.modal .box .cel-card .cel-foto img{width:84%;height:84%;object-fit:contain;max-height:none;border-radius:0;filter:drop-shadow(0 8px 10px rgba(0,0,0,.35))}
+.cel-card small{color:var(--muted);font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+.cel-card b{font-size:15px;line-height:1.25;overflow-wrap:anywhere}
+.cel-preco{font-weight:800;color:var(--accent);font-size:14px;margin-top:2px}
+.cel-preco.consulta{color:var(--muted);font-weight:700;font-size:13px}
+.cel-selo{display:inline-block;background:var(--accent);color:var(--accent-ink);font-size:11px;font-weight:800;padding:3px 8px;border-radius:999px}
+.cel-selo.ult{background:var(--warn);color:#1a1000}
+.cel-card .cel-selo{position:absolute;top:12px;left:14px;z-index:1}
+.cel-faixa{grid-auto-columns:140px}
+.modal .box.box-celf{width:min(480px,100%);grid-template-rows:auto minmax(0,1fr);height:min(90vh,860px);padding:18px}
+@media (max-width:600px){.modal .box.box-celf{height:100%;max-height:100%;border-radius:0;padding:14px max(14px,env(safe-area-inset-left,0px)) calc(14px + env(safe-area-inset-bottom,0px))}}
+.box-celf .cat-topo h2{font-size:18px;margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cf-rolagem{overflow-y:auto;display:grid;gap:12px;align-content:start;min-height:0;padding-right:2px}
+.cel-palco{display:grid;place-items:center;height:min(42vh,340px);border-radius:var(--r-l);background:radial-gradient(circle at 75% 15%,rgba(255,45,143,.45),transparent 55%),radial-gradient(circle at 20% 90%,rgba(62,230,255,.35),transparent 55%),linear-gradient(160deg,var(--sunk),var(--stage))}
+.modal .box .cel-palco img{height:88%;width:auto;max-width:90%;max-height:none;object-fit:contain;border-radius:0;filter:drop-shadow(0 16px 22px rgba(0,0,0,.45))}
+.cel-semfoto{font-size:64px}
+.cf-miniaturas{display:flex;gap:8px;overflow-x:auto}
+.cf-miniaturas button{flex:none;width:56px;height:56px;padding:4px;border-radius:var(--r-m);background:var(--sunk);border:2px solid transparent}
+.cf-miniaturas button.on{border-color:var(--accent)}
+.modal .box .cf-miniaturas img{width:100%;height:100%;object-fit:contain;max-height:none;border-radius:0}
+.cf-cab{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.cf-cab small{color:var(--muted);font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:.08em;margin-right:4px}
+.cf-destaque{margin:0;color:var(--muted);line-height:1.5}
+.cf-preco{font-size:26px;font-weight:900;color:var(--accent)}
+.cf-preco.consulta{font-size:18px;color:var(--fg)}
+.cf-zap{display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;font-size:16px}
+.cf-zap svg{width:20px;height:20px}
+.cf-pagar{background:var(--sunk);border-radius:var(--r-l);padding:12px 14px;display:grid;gap:6px}
+.cf-pagar ul{margin:0;padding:0;list-style:none;display:grid;gap:4px;font-size:14px}
+.cf-pagar small{color:var(--muted);font-size:12px}
+.cf-acoes{display:grid;gap:8px}
+.cf-acoes .btn{display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;font-size:15px;padding:12px}
+.cf-acoes svg{width:18px;height:18px}
+.cf-tit{margin:6px 0 0;font-size:16px}
+.cf-ficha{margin-top:0}
+.cf-ficha div{padding:10px 0;font-size:14px}
+.cel-card .cel-foto{width:100%;position:relative;overflow:hidden}
+.modal .box .cel-card .cel-foto img{position:absolute;inset:8%;width:84%;height:84%}
+.cel-palco{position:relative;overflow:hidden}
+.modal .box .cel-palco img{position:absolute;inset:6%;width:88%;height:88%;max-width:none;object-fit:contain}
+.cf-ficha div{display:grid;gap:2px;justify-content:stretch}
+.cf-ficha div b{text-align:left;font-weight:700}
+.cf-ficha div span{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+.box-ver #vlink{display:flex;align-items:center;justify-content:center;gap:6px;width:100%}
+.box-ver #vlink svg{width:16px;height:16px;flex:none}

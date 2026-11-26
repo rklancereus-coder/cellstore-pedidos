@@ -152,6 +152,8 @@ function criarApiSupabase(cfg) {
     async salvarTema(t) { ok(await sb.from("temas").update({ prefixo: t.prefixo, ativo: t.ativo, nome_exibicao: t.nome_exibicao || null }).eq("pasta_id", t.pasta_id)); },
     async sincronizarCatalogo() { return funcao("sync-catalogo", {}); },
     // manutenção: espaço usado, limpeza de fotos antigas e cópia de segurança
+    // celulares para o cliente (sem login): o banco só libera os ativos
+    async aparelhosPublicos() { return ok(await sb.from("aparelhos").select("marca, nome, categoria, tag, cor, img, fotos, preco, destaque, ficha, popular, ultimas").eq("ativo", true).order("ordem").order("id")); },
     // aparelhos (catálogo de celulares): o administrador vê todos, inclusive os escondidos
     async aparelhos() { return ok(await sb.from("aparelhos").select("*").order("ordem").order("id")); },
     async salvarAparelho(a) {
