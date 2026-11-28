@@ -59,7 +59,7 @@ function cardFab(p) {
     ${PROX[p.status] ? `<button class="primary" data-av="${p.id}">${PROX[p.status]} →</button>` : ""}
     ${p.status === "pronto" ? `<button class="soft mini" data-ir="envios">Enviar na aba Envios →</button>` : ""}
     ${["recebido", "producao"].includes(p.status) && p.produto !== "popsocket" ? `<button class="soft mini" data-estudio="${p.id}">Montar no Estúdio</button>` : ""}
-    ${p.arte_path && p.previa_aprovada_em ? `<button class="soft mini" data-arte="${p.id}">⬇ Arquivo de impressão</button>` : ""}
+    ${p.arte_path && (p.previa_aprovada_em || p.status !== "recebido") ? `<button class="soft mini" data-arte="${p.id}">⬇ Arquivo de impressão</button>` : ""}
     ${!p.visto_fabrica && ABERTOS.includes(p.status) ? `<button class="soft mini" data-visto="${p.id}">Marcar como visto</button>` : ""}
     <select data-set="${p.id}" aria-label="Mudar status"><option value="">Outro status…</option>${[...FLUXO, "cancelado"].map(s => `<option value="${s}">${ST[s][0]}</option>`).join("")}</select>
    </div></article>`;
@@ -81,7 +81,7 @@ function abaProducao() {
         <div class="big">${p.pers === "foto" ? "FOTO" : esc(p.codigo)}${p.pers === "nome" ? ` · “${esc(p.texto_nome)}”` : ""}${p.qtd > 1 ? ` · ${p.qtd}×` : ""}</div>
         <div class="sub">${esc(rotuloLoja(p))} · ${nro(p.id)} · entrega <b>${fmtD(p.entrega)}</b>${p.urgente ? ` · <b style="color:var(--urg)">URGENTE</b>` : ""}${p.pers === "foto" && !p.foto_path ? ` · <b style="color:var(--urg)">sem foto ainda</b>` : ""}</div>
         ${p.obs ? `<div class="sub">Obs.: ${esc(p.obs)}</div>` : ""}${p.compra && p.compra.status !== "entregue" ? `<div class="sub" style="color:var(--warn)">Capinha lisa ainda com a logística (${CST[p.compra.status][0].toLowerCase()})</div>` : ""}
-        ${p.arte_path && p.previa_aprovada_em ? `<button class="soft mini noprint" data-arte="${p.id}" style="margin-top:6px">⬇ Arquivo 300 dpi</button>` : ""}
+        ${p.arte_path && (p.previa_aprovada_em || p.status !== "recebido") ? `<button class="soft mini noprint" data-arte="${p.id}" style="margin-top:6px">⬇ Arquivo 300 dpi</button>` : ""}
        </div></div>${p.status === "producao" ? `<button class="primary mini noprint" data-av="${p.id}">Pronto →</button>` : "<span></span>"}</label>`).join("")}
    </section>`).join("")}`;
 }
