@@ -1,8 +1,18 @@
 /* ---------- SERVIDOR DE VERDADE (Supabase) ----------
    Mesmas funções do modo demonstração. A segurança fica no banco (schema.sql):
    aqui só pedimos os dados; o banco decide o que cada usuário pode ver e mudar. */
+// Trava do login só desta aba. A trava padrão do Supabase é compartilhada por todas as abas do mesmo endereço
+// (Portal e Estúdio ficam em rklancereus-coder.github.io): se uma aba travasse, a outra ficava em "Carregando…" para sempre.
+const filaLogin = {};
+async function travaDaAba(nome, _espera, fn) {
+  const antes = filaLogin[nome] || Promise.resolve();
+  let soltar; const minha = new Promise(r => (soltar = r));
+  filaLogin[nome] = antes.then(() => minha);
+  await antes;
+  try { return await fn(); } finally { soltar(); }
+}
 function criarApiSupabase(cfg) {
-  const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true } });
+  const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true, lock: travaDaAba } });
   const ok = ({ data, error }) => { if (error) throw traduzir(error); return data; };
   function traduzir(e) {
     const m = String(e.message || e);
