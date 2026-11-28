@@ -48,6 +48,7 @@ function cardFab(p) {
    <div class="hd"><b>${esc(rotuloLoja(p))}</b><span class="num">${nro(p.id)}</span>${!p.visto_fabrica && ABERTOS.includes(p.status) ? `<span class="tag new">${p.editado ? "Editado" : "Novo"}</span>` : p.editado && p.status === "recebido" ? `<span class="tag">Editado</span>` : ""}${p.urgente ? `<span class="tag urg">Urgente</span>` : ""}${atraso ? `<span class="tag urg">Atrasado</span>` : ""}${p.exemplo ? `<span class="tag">exemplo</span>` : ""}<span class="right">${brl(p.valor_total)}</span></div>
    <div class="row-media">${miniatura(p)}<div>
     <div class="what">${p.qtd > 1 ? p.qtd + "× " : ""}${PROD[p.produto]}${p.produto !== "popsocket" ? " · " + esc(p.celular) : ""}</div>
+    ${foraLista(p) ? `<div class="sub">${TAG_FORA}</div>` : ""}
     <div class="sub">${PERS[p.pers]} · ${det}</div>
     ${p.obs ? `<div class="sub">Obs.: ${esc(p.obs)}</div>` : ""}
     <div class="sub">Entrega <b>${fmtD(p.entrega)}</b> · Vendedor <b>${esc(p.vendedor)}</b> · Cliente <b>${esc(p.cliente) || "—"}</b></div>

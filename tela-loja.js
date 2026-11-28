@@ -108,7 +108,7 @@ function cardLoja(p) {
   return `<article class="card ${p.urgente && ABERTOS.includes(p.status) ? "urg" : ""}" style="--c:var(${cor})">
    <div class="hd"><span class="num">${nro(p.id)}</span>${p.urgente ? `<span class="tag urg">Urgente</span>` : ""}${p.exemplo ? `<span class="tag">exemplo</span>` : ""}${deOutra ? `<span class="tag on">Pedido da ${esc(nomeLoja(p.loja_id))} · retirada aqui</span>` : `<span class="right">${brl(p.valor_total)}</span>`}</div>
    <div class="row-media">${miniatura(p)}<div><div class="what">${descr(p)}</div>
-   <div class="sub">${p.produto !== "popsocket" ? `<b>${esc(p.celular)}</b> · ` : ""}Cliente <b>${esc(p.cliente) || "—"}</b> · Entrega <b>${fmtD(p.entrega)}</b>${!deOutra && p.retirada_loja_id ? ` · Retira na <b>${esc(nomeLoja(p.retirada_loja_id))}</b>` : ""}</div></div></div>
+   <div class="sub">${p.produto !== "popsocket" ? `<b>${esc(p.celular)}</b>${foraLista(p) ? " " + TAG_FORA_LOJA : ""} · ` : ""}Cliente <b>${esc(p.cliente) || "—"}</b> · Entrega <b>${fmtD(p.entrega)}</b>${!deOutra && p.retirada_loja_id ? ` · Retira na <b>${esc(nomeLoja(p.retirada_loja_id))}</b>` : ""}</div></div></div>
    ${linhaLisa(p)}
    <div class="stline">${nome}</div>
    ${p.status !== "cancelado" ? `<div class="track">${FLUXO.map((s, i) => `<i class="${i <= idx ? "on" : ""}"></i>`).join("")}</div>` : ""}
@@ -129,6 +129,7 @@ function confirmar(titulo, texto, botao, fn) {
 /* ---------- LOJA: assistente de pedido ---------- */
 let w, passo, ultimo = null, enviando = false;
 const PASSOS = ["O que o cliente quer?", "Qual personalização?", "Detalhes da capinha", "Cliente e entrega", "Confira e envie"];
+const MSG_FORA = `<b style="color:var(--warn)">Modelo fora da nossa lista.</b> Confira se está escrito certo (marca e número, ex.: Moto G85). Pode seguir assim: a fábrica confirma com você.`;
 function novoPedido() { w = { produto: null, pers: null, celular: "", codigo: "", texto_nome: "", foto: null, foto_path: null, foto_whats: false, vendedor: ls.get("vend-" + S.perfil.id) || "", cliente: "", whats: "", qtd: 1, entrega: addDias(hoje(), 3), urgente: false, obs: "", origem: null, compra: null, retirada: null }; passo = 1; }
 function editarPedido(id) {
   const p = S.pedidos.find(x => x.id === id); if (!p || p.status !== "recebido") return;
@@ -307,7 +308,7 @@ function renderPasso() {
   if (passo === 2) corpo = `<div class="choices">${[["foto", ICON.foto], ["nome", ICON.nome], ["catalogo", ICON.cat]].map(([k, ic]) => `<button class="choice ${w.pers === k ? "sel" : ""}" data-pers="${k}">${ic}<b>${PERS[k]}</b><span>${brl(precoUnit(w.produto, k))}</span></button>`).join("")}</div>`;
   if (passo === 3) {
     corpo = `<div class="form">`;
-    if (w.produto !== "popsocket") corpo += `<div class="f"><span>Modelo do celular</span><input id="celular" value="${esc(w.celular)}" placeholder="Digite e escolha na lista" autocomplete="off"><div class="sugest" id="sugest"></div><span class="hint" id="celmsg">${w.celular && !modeloValido(w.celular) ? "Escolha um modelo da lista. Se ele não aparecer, fale com a fábrica." : ""}</span></div>`;
+    if (w.produto !== "popsocket") corpo += `<div class="f"><span>Modelo do celular</span><input id="celular" value="${esc(w.celular)}" placeholder="Digite e escolha na lista" autocomplete="off"><div class="sugest" id="sugest"></div><span class="hint" id="celmsg">${w.celular && !modeloValido(w.celular) ? MSG_FORA : ""}</span></div>`;
     if (w.pers === "foto") {
       const prev = w.foto ? w.foto.previa : null;
       corpo += `<div class="f"><span>Foto do cliente</span>${w.foto_whats ? "" : `<label class="drop" for="foto">${prev || w.foto_path ? `${prev ? `<img src="${prev}" alt="Foto escolhida">` : `<img data-foto="${esc(w.foto_path)}" alt="Foto do pedido">`}<b style="color:var(--accent)">Trocar foto</b>` : `${ICON.foto}<b style="color:var(--fg)">Toque para escolher a foto</b><span>Da galeria do celular</span>`}<input type="file" id="foto" accept="image/*"></label>`}
@@ -333,7 +334,7 @@ function renderPasso() {
   }
   if (passo === 5) {
     const c = acharCat(w.codigo), unit = precoUnit(w.produto, w.pers);
-    const L = [["Produto", PROD[w.produto]], ["Personalização", PERS[w.pers]], w.produto !== "popsocket" && ["Celular", esc(w.celular)],
+    const L = [["Produto", PROD[w.produto]], ["Personalização", PERS[w.pers]], w.produto !== "popsocket" && ["Celular", esc(w.celular) + (modeloValido(w.celular) ? "" : `<br>${TAG_FORA_LOJA}`)],
       w.pers === "nome" && ["Nome", `“${esc(w.texto_nome)}”`], w.pers !== "foto" && c && ["Estampa", `${esc(c.codigo)} · ${esc(c.tema)}`],
       w.pers === "foto" && ["Foto", w.foto_whats && !w.foto && !w.foto_path ? "Cliente vai mandar pelo WhatsApp" : (w.foto && w.foto.alerta ? "Anexada (pode sair pixelada)" : "Anexada")],
       ["Quantidade", w.qtd], ["Cliente", esc(w.cliente) || "—"], lojaEhOnline(S.perfil.loja_id) && ["Retirada", esc(nomeLoja(w.retirada))], ["Entrega", fmtD(w.entrega) + (w.urgente ? ` · <span style="color:var(--urg)">urgente</span>` : "")],
@@ -371,10 +372,11 @@ function ligarPasso() {
       const q = semAcento(cel.value).trim(); const box = $("sugest");
       if (!q || modeloValido(cel.value)) { box.innerHTML = ""; return; }
       const L = S.modelos.filter(m => m.ativo && semAcento(m.nome).replace(/\s/g, "").includes(q.replace(/\s/g, ""))).slice(0, 6);
-      box.innerHTML = L.length ? L.map(m => `<button type="button" data-mod="${esc(m.nome)}">${esc(m.nome)}</button>`).join("") : `<button type="button" disabled>Nenhum modelo encontrado. Fale com a fábrica.</button>`;
+      box.innerHTML = L.map(m => `<button type="button" data-mod="${esc(m.nome)}">${esc(m.nome)}</button>`).join("");
+      $("celmsg").innerHTML = L.length ? "" : MSG_FORA;
       $$("[data-mod]").forEach(b => b.onclick = () => { cel.value = b.dataset.mod; w.celular = b.dataset.mod; box.innerHTML = ""; $("celmsg").textContent = ""; });
     };
-    cel.oninput = () => { w.celular = cel.value; $("celmsg").textContent = ""; sug(); };
+    cel.oninput = () => { w.celular = cel.value; $("celmsg").innerHTML = ""; sug(); };
   }
   if (passo === 4) {
     $("menos").onclick = () => { w.qtd = Math.max(1, w.qtd - 1); $("q").textContent = w.qtd; };
@@ -397,7 +399,7 @@ function guardar() {
 }
 function validar() {
   if (passo === 3) {
-    if (w.produto !== "popsocket" && !modeloValido(w.celular)) return "Escolha o modelo do celular na lista.";
+    if (w.produto !== "popsocket" && w.celular.replace(/\s/g, "").length < 3) return "Digite o modelo do celular.";
     if (w.pers === "foto" && !w.foto && !w.foto_path && !w.foto_whats) return "Escolha a foto ou marque que o cliente vai mandar pelo WhatsApp.";
     if (w.pers === "nome" && !w.texto_nome) return "Digite o nome que vai na capinha.";
     if (w.pers !== "foto") { const c = acharCat(w.codigo); if (!w.codigo) return "Digite o código da estampa."; if (!c || !c.ativo) return "Esse código não está no catálogo. Confira e digite de novo."; w.codigo = c.codigo; }

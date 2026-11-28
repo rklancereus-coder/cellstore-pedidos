@@ -119,6 +119,10 @@ document.addEventListener("error", e => {
 }, true);
 function acharCat(cod) { return S.catalogo.get(normCod(cod)) || null; }
 function precoUnit(prod, pers) { return prod === "popsocket" ? (S.precos.popsocket || 0) : (S.precos[pers] || 0); }
+// modelo digitado que não está na lista: o pedido segue, mas a fábrica confere com a loja
+const foraLista = p => p.produto !== "popsocket" && !!p.celular && !modeloValido(p.celular);
+const TAG_FORA = `<span class="tag warn">Modelo fora da lista · confirmar com a loja</span>`;
+const TAG_FORA_LOJA = `<span class="tag warn">Modelo fora da lista · a fábrica vai confirmar</span>`;
 function modeloValido(nome) { const n = semAcento(nome).replace(/\s+/g, " ").trim(); return S.modelos.find(m => m.ativo && semAcento(m.nome) === n) || null; }
 function waLink(numero, texto) { const n = soNumeros(numero); if (!n) return ""; return `https://wa.me/${n.length <= 11 ? "55" + n : n}?text=${encodeURIComponent(texto)}`; }
 

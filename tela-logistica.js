@@ -39,6 +39,7 @@ function cardLog(c) {
   return `<article class="card ${c.urgente && !canc ? "urg" : ""}">
    <div class="hd"><b>${esc(c.loja)}</b><span class="num">${nro(c.pedido_id)}</span>${!c.visto && !canc ? `<span class="tag new">Novo</span>` : ""}${c.urgente && !canc ? `<span class="tag urg">Urgente</span>` : ""}${atraso ? `<span class="tag urg">Atrasado</span>` : ""}${canc ? `<span class="tag urg">Pedido cancelado, não comprar</span>` : ""}${c.exemplo ? `<span class="tag">exemplo</span>` : ""}</div>
    <div class="what" style="font-size:20px">${c.qtd}× ${esc(c.celular)}</div>
+   ${foraLista(c) ? `<div class="sub">${TAG_FORA_LOJA}</div>` : ""}
    <div class="sub">Capinha <b>${matLisa(c)}</b> · Cor <b>${esc(c.produto === "aveludada" ? c.cor : "Transparente")}</b></div>
    <div class="sub">Chegar na fábrica até <b${atraso ? ' style="color:var(--urg)"' : ""}>${fmtD(c.precisa_ate)}</b> · Pedido em <b>${fmtD(c.pedido_em)}</b></div>
    <div class="acts"><span class="stline" style="--c:var(${cor});margin-right:auto">${nome}</span>
