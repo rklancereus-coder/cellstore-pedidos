@@ -96,7 +96,12 @@ function telaLoja() {
   $$("[data-aba]").forEach(b => b.onclick = () => { if (abaLoja === b.dataset.aba) return; const ant = abaLoja; abaLoja = b.dataset.aba; navTela(() => { abaLoja = ant; desenhar(); }); desenhar(); });
   $$("[data-edit]").forEach(b => b.onclick = () => { editarPedido(+b.dataset.edit); scrollTo(0, 0); });
   $$("[data-cancel]").forEach(b => b.onclick = () => confirmar(`Cancelar o pedido ${nro(b.dataset.cancel)}?`, "A fábrica deixa de produzir esta capinha.", "Cancelar pedido", () => acao(() => api.mudarStatus([+b.dataset.cancel], "cancelado"), "Pedido cancelado")));
-  $$("[data-entregue]").forEach(b => b.onclick = () => acao(() => api.mudarStatus([+b.dataset.entregue], "entregue"), "Pedido entregue ao cliente"));
+  $$("[data-entregue]").forEach(b => b.onclick = () => {
+    const p = S.pedidos.find(x => x.id === +b.dataset.entregue), falta = aReceber(p);
+    const ok = () => acao(() => api.mudarStatus([p.id], "entregue"), "Pedido entregue ao cliente");
+    if (falta > 0) confirmar(`Cobrar ${brl(falta)} do cliente`, p.pagamento === "sinal" ? `O cliente deu ${brl(p.valor_sinal)} de sinal. Receba o restante antes de entregar.` : "Este pedido ficou para pagar na retirada. Receba antes de entregar.", "Recebi e entreguei", ok);
+    else ok();
+  });
   $$("[data-receber]").forEach(b => b.onclick = () => acao(() => api.receberRomaneio(+b.dataset.receber), "Remessa recebida"));
   carregarFotos($("app"));
 }
@@ -108,7 +113,7 @@ function cardLoja(p) {
   return `<article class="card ${p.urgente && ABERTOS.includes(p.status) ? "urg" : ""}" style="--c:var(${cor})">
    <div class="hd"><span class="num">${nro(p.id)}</span>${p.urgente ? `<span class="tag urg">Urgente</span>` : ""}${p.exemplo ? `<span class="tag">exemplo</span>` : ""}${deOutra ? `<span class="tag on">Pedido da ${esc(nomeLoja(p.loja_id))} · retirada aqui</span>` : `<span class="right">${brl(p.valor_total)}</span>`}</div>
    <div class="row-media">${miniatura(p)}<div><div class="what">${descr(p)}</div>
-   <div class="sub">${p.produto !== "popsocket" ? `<b>${esc(p.celular)}</b>${foraLista(p) ? " " + TAG_FORA_LOJA : ""} · ` : ""}Cliente <b>${esc(p.cliente) || "—"}</b> · Entrega <b>${fmtD(p.entrega)}</b>${!deOutra && p.retirada_loja_id ? ` · Retira na <b>${esc(nomeLoja(p.retirada_loja_id))}</b>` : ""}</div></div></div>
+   <div class="sub">${p.produto !== "popsocket" ? `<b>${esc(p.celular)}</b>${foraLista(p) ? " " + TAG_FORA_LOJA : ""} · ` : ""}Cliente <b>${esc(p.cliente) || "—"}</b> · Entrega <b>${fmtD(p.entrega)}</b>${!deOutra && p.retirada_loja_id ? ` · Retira na <b>${esc(nomeLoja(p.retirada_loja_id))}</b>` : ""}</div>${tagPagto(p) ? `<div class="sub" style="margin-top:4px">${tagPagto(p)}</div>` : ""}</div></div>
    ${linhaLisa(p)}
    <div class="stline">${nome}</div>
    ${p.status !== "cancelado" ? `<div class="track">${FLUXO.map((s, i) => `<i class="${i <= idx ? "on" : ""}"></i>`).join("")}</div>` : ""}
@@ -126,14 +131,28 @@ function confirmar(titulo, texto, botao, fn) {
   });
 }
 
+function dicaPagto() {
+  const t = precoUnit(w.produto, w.pers) * w.qtd;
+  if (w.pagamento === "sinal") { const s = numBR(w.valor_sinal); return s > 0 ? `Total ${brl(t)} · falta <b>${brl(Math.max(0, t - s))}</b> na retirada` : `Total ${brl(t)}. Digite quanto o cliente deu.`; }
+  if (w.pagamento === "retirada") return `O cliente paga <b>${brl(t)}</b> quando buscar.`;
+  if (w.pagamento === "pago") return `O cliente já pagou ${brl(t)}.`;
+  return "Como o cliente vai pagar?";
+}
+function textoPagto() {
+  const t = precoUnit(w.produto, w.pers) * w.qtd;
+  if (w.pagamento === "sinal") { const s = numBR(w.valor_sinal); return `Sinal ${brl(s)} · falta ${brl(Math.max(0, t - s))} na retirada`; }
+  if (w.pagamento === "retirada") return `Cobrar ${brl(t)} na retirada`;
+  return "Pago";
+}
+
 /* ---------- LOJA: assistente de pedido ---------- */
 let w, passo, ultimo = null, enviando = false;
 const PASSOS = ["O que o cliente quer?", "Qual personalização?", "Detalhes da capinha", "Cliente e entrega", "Confira e envie"];
 const MSG_FORA = `<b style="color:var(--warn)">Modelo fora da nossa lista.</b> Confira se está escrito certo (marca e número, ex.: Moto G85). Pode seguir assim: a fábrica confirma com você.`;
-function novoPedido() { w = { produto: null, pers: null, celular: "", codigo: "", texto_nome: "", foto: null, foto_path: null, foto_whats: false, vendedor: ls.get("vend-" + S.perfil.id) || "", cliente: "", whats: "", qtd: 1, entrega: addDias(hoje(), 3), urgente: false, obs: "", origem: null, compra: null, retirada: null }; passo = 1; }
+function novoPedido() { w = { produto: null, pers: null, celular: "", codigo: "", texto_nome: "", foto: null, foto_path: null, foto_whats: false, vendedor: ls.get("vend-" + S.perfil.id) || "", cliente: "", whats: "", qtd: 1, entrega: addDias(hoje(), 3), urgente: false, obs: "", origem: null, compra: null, retirada: null, pagamento: null, valor_sinal: "" }; passo = 1; }
 function editarPedido(id) {
   const p = S.pedidos.find(x => x.id === id); if (!p || p.status !== "recebido") return;
-  w = { id, produto: p.produto, pers: p.pers, celular: p.celular, codigo: p.codigo || "", texto_nome: p.texto_nome || "", foto: null, foto_path: p.foto_path, foto_whats: p.foto_whats, vendedor: p.vendedor, cliente: p.cliente, whats: p.whats, qtd: p.qtd, entrega: p.entrega, urgente: p.urgente, obs: p.obs, origem: p.origem_lisa, compra: p.compra ? { cor: p.compra.cor, precisa_ate: p.compra.precisa_ate } : null, retirada: p.retirada_loja_id || null };
+  w = { id, produto: p.produto, pers: p.pers, celular: p.celular, codigo: p.codigo || "", texto_nome: p.texto_nome || "", foto: null, foto_path: p.foto_path, foto_whats: p.foto_whats, vendedor: p.vendedor, cliente: p.cliente, whats: p.whats, qtd: p.qtd, entrega: p.entrega, urgente: p.urgente, obs: p.obs, origem: p.origem_lisa, compra: p.compra ? { cor: p.compra.cor, precisa_ate: p.compra.precisa_ate } : null, retirada: p.retirada_loja_id || null, pagamento: p.pagamento || null, valor_sinal: p.pagamento === "sinal" ? String(p.valor_sinal).replace(".", ",") : "" };
   passo = 1; tela = "novo"; desenhar();
 }
 function blocoCat(titulo) {
@@ -326,6 +345,9 @@ function renderPasso() {
      <label class="f"><span>WhatsApp do cliente <em>(para avisar quando chegar)</em></span><input id="whats" inputmode="tel" value="${esc(w.whats)}" placeholder="(11) 90000-0000"></label></div>
      ${lojaEhOnline(S.perfil.loja_id) ? `<div class="f"><span>Cliente vai retirar em</span><div class="pills" id="retiradas">${lojasFisicas().map(l => `<button type="button" data-ret="${l.id}" class="${w.retirada === l.id ? "on" : ""}">${esc(l.nome)}</button>`).join("")}</div><span class="hint">A capinha vai para esta loja, e o cliente busca lá.</span></div>` : ""}
      <div class="f"><span>Quantidade</span><div class="qty"><button type="button" id="menos" aria-label="Diminuir">−</button><b id="q">${w.qtd}</b><button type="button" id="mais" aria-label="Aumentar">+</button></div></div>
+     <div class="f"><span>Pagamento</span><div class="pills" id="pagtos">${Object.entries(PAGTO).map(([k, n]) => `<button type="button" data-pag="${k}" class="${w.pagamento === k ? "on" : ""}">${n}</button>`).join("")}</div>
+      ${w.pagamento === "sinal" ? `<label class="f" style="margin-top:10px"><span>Valor do sinal (R$)</span><input id="sinal" inputmode="decimal" value="${esc(w.valor_sinal)}" placeholder="Ex.: 20,00"></label>` : ""}
+      <span class="hint" id="paghint">${dicaPagto()}</span></div>
      <label class="f"><span>Entregar na loja até</span><input type="date" id="entrega" value="${w.entrega}" min="${hoje()}"></label>
      <label class="toggle" for="urgente"><input type="checkbox" id="urgente" ${w.urgente ? "checked" : ""} style="accent-color:var(--urg)"> É urgente</label>
      ${w.produto !== "popsocket" ? blocoLisa() : ""}
@@ -339,7 +361,7 @@ function renderPasso() {
       w.pers === "foto" && ["Foto", w.foto_whats && !w.foto && !w.foto_path ? "Cliente vai mandar pelo WhatsApp" : (w.foto && w.foto.alerta ? "Anexada (pode sair pixelada)" : "Anexada")],
       ["Quantidade", w.qtd], ["Cliente", esc(w.cliente) || "—"], lojaEhOnline(S.perfil.loja_id) && ["Retirada", esc(nomeLoja(w.retirada))], ["Entrega", fmtD(w.entrega) + (w.urgente ? ` · <span style="color:var(--urg)">urgente</span>` : "")],
       w.produto !== "popsocket" && ["Capinha lisa", w.origem === "logistica" ? `Logística · ${esc(w.produto === "aveludada" ? w.compra.cor : "Transparente")} · chegar até ${fmtD(w.compra.precisa_ate)}` : "Enviando da loja"],
-      ["Vendedor", esc(w.vendedor)], w.obs && ["Obs.", esc(w.obs)]].filter(Boolean);
+      ["Pagamento", textoPagto()], ["Vendedor", esc(w.vendedor)], w.obs && ["Obs.", esc(w.obs)]].filter(Boolean);
     const img = w.foto ? w.foto.previa : null;
     corpo = `${img ? `<img src="${img}" alt="Foto do pedido" style="max-height:180px;border-radius:12px;margin-top:16px">` : w.pers === "foto" && w.foto_path ? `<img data-foto="${esc(w.foto_path)}" alt="Foto do pedido" style="max-height:180px;border-radius:12px;margin-top:16px">` : w.pers !== "foto" && c ? `<img src="${imgDrive(c.arquivo_id)}" alt="" style="height:160px;margin-top:16px;border-radius:10px">` : ""}
      <div class="review">${L.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join("")}</div>
@@ -379,8 +401,10 @@ function ligarPasso() {
     cel.oninput = () => { w.celular = cel.value; $("celmsg").innerHTML = ""; sug(); };
   }
   if (passo === 4) {
-    $("menos").onclick = () => { w.qtd = Math.max(1, w.qtd - 1); $("q").textContent = w.qtd; };
-    $("mais").onclick = () => { w.qtd = Math.min(50, w.qtd + 1); $("q").textContent = w.qtd; };
+    $("menos").onclick = () => { w.qtd = Math.max(1, w.qtd - 1); $("q").textContent = w.qtd; $("paghint").innerHTML = dicaPagto(); };
+    $("mais").onclick = () => { w.qtd = Math.min(50, w.qtd + 1); $("q").textContent = w.qtd; $("paghint").innerHTML = dicaPagto(); };
+    $$("[data-pag]").forEach(b => b.onclick = () => { guardar(); w.pagamento = b.dataset.pag; desenhar(); if (w.pagamento === "sinal") $("sinal").focus(); });
+    const si = $("sinal"); if (si) si.oninput = () => { w.valor_sinal = si.value; $("paghint").innerHTML = dicaPagto(); };
     $$("[data-ret]").forEach(b => b.onclick = () => { guardar(); w.retirada = b.dataset.ret; desenhar(); });
     $("entrega").onchange = () => { guardar(); desenhar(); };
     $$("[data-orig]").forEach(b => b.onclick = () => { guardar(); w.origem = b.dataset.orig; if (w.origem === "logistica") { w.compra = w.compra || {}; if (!w.compra.precisa_ate) { const d = addDias(w.entrega, -1); w.compra.precisa_ate = d < hoje() ? hoje() : d; } } desenhar(); });
@@ -395,6 +419,7 @@ function guardar() {
   if (v("texto") !== null) w.texto_nome = v("texto");
   ["vendedor", "cliente", "whats", "entrega", "obs"].forEach(k => { if (v(k) !== null) w[k] = v(k); });
   if ($("urgente")) w.urgente = $("urgente").checked;
+  if ($("sinal")) w.valor_sinal = $("sinal").value.trim();
   if (w.compra) { if (v("corLisa") !== null) w.compra.cor = v("corLisa"); if (v("precisaAte") !== null) w.compra.precisa_ate = v("precisaAte"); }
 }
 function validar() {
@@ -407,6 +432,8 @@ function validar() {
   if (passo === 4) {
     if (!w.vendedor) return "Digite seu nome de vendedor.";
     if (lojaEhOnline(S.perfil.loja_id) && !w.retirada) return "Escolha em qual loja o cliente vai retirar.";
+    if (!w.pagamento) return "Escolha o pagamento: pago, cobrar na retirada ou sinal.";
+    if (w.pagamento === "sinal") { const s = numBR(w.valor_sinal), t = precoUnit(w.produto, w.pers) * w.qtd; if (s <= 0) return "Digite o valor do sinal."; if (s > t) return `O sinal não pode passar do total (${brl(t)}).`; }
     if (!w.entrega) return "Escolha a data de entrega.";
     if (w.entrega < hoje() && !w.id) return "A data de entrega já passou.";
     if (w.produto !== "popsocket") {
@@ -426,7 +453,8 @@ async function enviar() {
     codigo: w.pers === "foto" ? null : c.codigo, arquivo_id: w.pers === "foto" ? null : c.arquivo_id, texto_nome: w.pers === "nome" ? w.texto_nome : null,
     foto_whats: w.pers === "foto" && w.foto_whats && !w.foto, foto_alerta: !!(w.foto && w.foto.alerta) || (!w.foto && !!w.foto_path && (S.pedidos.find(p => p.id === w.id) || {}).foto_alerta === true),
     qtd: w.qtd, entrega: w.entrega, urgente: w.urgente, obs: w.obs, origem_lisa: w.produto === "popsocket" ? null : w.origem,
-    retirada_loja_id: lojaEhOnline(S.perfil.loja_id) ? w.retirada : null
+    retirada_loja_id: lojaEhOnline(S.perfil.loja_id) ? w.retirada : null,
+    pagamento: w.pagamento, valor_sinal: w.pagamento === "sinal" ? numBR(w.valor_sinal) : 0
   };
   const compra = w.produto !== "popsocket" && w.origem === "logistica" ? { cor: w.produto === "aveludada" ? w.compra.cor : "Transparente", precisa_ate: w.compra.precisa_ate } : null;
   const foto = w.pers !== "foto" ? null : (w.foto ? { blob: w.foto.blob, previa: w.foto.previa } : (w.foto_path && !w.foto_whats ? "manter" : null));

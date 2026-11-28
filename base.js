@@ -123,6 +123,16 @@ function precoUnit(prod, pers) { return prod === "popsocket" ? (S.precos.popsock
 const foraLista = p => p.produto !== "popsocket" && !!p.celular && !modeloValido(p.celular);
 const TAG_FORA = `<span class="tag warn">Modelo fora da lista · confirmar com a loja</span>`;
 const TAG_FORA_LOJA = `<span class="tag warn">Modelo fora da lista · a fábrica vai confirmar</span>`;
+// pagamento do pedido: pago na hora, cobrar tudo na retirada, ou sinal (a loja digita quanto o cliente deu)
+const PAGTO = { pago: "Pago", retirada: "Cobrar na retirada", sinal: "Sinal" };
+const numBR = v => { const n = parseFloat(String(v ?? "").replace(/[^\d,.-]/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".")); return isFinite(n) ? Math.round(n * 100) / 100 : 0; };
+const aReceber = p => p.pagamento === "retirada" ? Number(p.valor_total) : p.pagamento === "sinal" ? Math.max(0, Number(p.valor_total) - Number(p.valor_sinal || 0)) : 0;
+function tagPagto(p) {
+  if (!p.pagamento || p.status === "cancelado") return "";
+  if (p.pagamento === "pago" || p.status === "entregue") return `<span class="tag" style="background:var(--ok-soft);color:var(--ok)">Pago</span>`;
+  if (p.pagamento === "sinal") return `<span class="tag warn">Sinal ${brl(p.valor_sinal)} · falta ${brl(aReceber(p))}</span>`;
+  return `<span class="tag warn">Cobrar ${brl(aReceber(p))} na retirada</span>`;
+}
 function modeloValido(nome) { const n = semAcento(nome).replace(/\s+/g, " ").trim(); return S.modelos.find(m => m.ativo && semAcento(m.nome) === n) || null; }
 function waLink(numero, texto) { const n = soNumeros(numero); if (!n) return ""; return `https://wa.me/${n.length <= 11 ? "55" + n : n}?text=${encodeURIComponent(texto)}`; }
 

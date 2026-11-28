@@ -115,6 +115,13 @@ function criarApiDemo() {
       }
       avisar();
     },
+    async excluirPedidos(ids) {
+      exigir("fabrica", "admin");
+      const antes = db.pedidos.length;
+      db.pedidos = db.pedidos.filter(p => !(ids.includes(p.id) && p.status === "cancelado"));
+      db.compras = db.compras.filter(c => db.pedidos.some(p => p.id === c.pedido_id));
+      avisar(); return antes - db.pedidos.length;
+    },
     async vistoFabrica(id) { exigir("fabrica", "admin"); const p = db.pedidos.find(x => x.id === id); if (p) { p.visto_fabrica = true; avisar(); } },
     async comprasLogistica() {
       exigir("logistica", "fabrica", "admin");

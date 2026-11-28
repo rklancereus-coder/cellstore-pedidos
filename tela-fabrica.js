@@ -57,10 +57,11 @@ function abaPedidos() {
   L = filtroFab.status === "aberto" ? L.filter(p => ABERTOS.includes(p.status)) : filtroFab.status === "todos" ? L : L.filter(p => p.status === filtroFab.status);
   if (q) L = L.filter(p => semAcento(`${p.cliente} ${p.vendedor} ${p.codigo || ""} ${p.celular} ${p.texto_nome || ""}`).includes(q) || (qn && (String(p.id) === qn || soNumeros(p.whats).includes(qn))));
   L.sort((a, b) => (a.visto_fabrica - b.visto_fabrica) || (b.urgente - a.urgente) || a.entrega.localeCompare(b.entrega) || a.id - b.id);
-  const k = [["aberto", "Em aberto", T.filter(p => ABERTOS.includes(p.status)).length], ["recebido", "Recebidos", c("recebido")], ["producao", "Em produção", c("producao")], ["pronto", "Prontos", c("pronto")], ["todos", "Todos", T.length]];
+  const k = [["aberto", "Em aberto", T.filter(p => ABERTOS.includes(p.status)).length], ["recebido", "Recebidos", c("recebido")], ["producao", "Em produção", c("producao")], ["pronto", "Prontos", c("pronto")], ["cancelado", "Cancelados", c("cancelado")], ["todos", "Todos", T.length]];
   return `<div class="kpis">${k.map(([s, n, v]) => `<button class="kpi ${filtroFab.status === s ? "sel" : ""}" data-st="${s}"><b>${v}</b><span>${n}</span></button>`).join("")}</div>
    <div class="bar"><select id="floja" aria-label="Filtrar por loja"><option value="todas">Todas as lojas</option>${S.lojas.map(l => `<option value="${l.id}" ${filtroFab.loja === l.id ? "selected" : ""}>${esc(l.nome)}</option>`).join("")}</select>
    <div class="busca">${ICON.lupa}<input id="fbusca" type="search" placeholder="Buscar cliente, código, modelo ou nº" value="${esc(filtroFab.busca)}"></div></div>
+   ${filtroFab.status === "cancelado" && L.length ? `<div class="bar"><span class="sub" style="flex:1">Cancelados não entram nos números nem no fechamento. Excluir apaga de vez, com a foto.</span><button class="soft mini" id="exclTodos" style="color:var(--urg)">Excluir ${L.length > 1 ? `os ${L.length} cancelados` : "o cancelado"}</button></div>` : ""}
    <div class="list">${L.length ? L.slice(0, 300).map(cardFab).join("") : `<div class="empty">Nenhum pedido aqui. Quando uma loja enviar, ele aparece no topo com o selo <b>Novo</b>.</div>`}</div>`;
 }
 function cardFab(p) {
@@ -77,7 +78,7 @@ function cardFab(p) {
     ${foraLista(p) ? `<div class="sub">${TAG_FORA}</div>` : ""}
     <div class="sub">${PERS[p.pers]} · ${det}</div>
     ${p.obs ? `<div class="sub">Obs.: ${esc(p.obs)}</div>` : ""}
-    <div class="sub">Entrega <b>${fmtD(p.entrega)}</b> · Vendedor <b>${esc(p.vendedor)}</b> · Cliente <b>${esc(p.cliente) || "—"}</b></div>
+    <div class="sub">Entrega <b>${fmtD(p.entrega)}</b> · Vendedor <b>${esc(p.vendedor)}</b> · Cliente <b>${esc(p.cliente) || "—"}</b>${tagPagto(p) ? " " + tagPagto(p) : ""}</div>
     ${linhaLisa(p)}</div></div>
    <div class="acts"><span class="stline" style="margin-right:auto;--c:var(${cor})">${nome}</span>
     ${PROX[p.status] ? `<button class="primary" data-av="${p.id}">${PROX[p.status]} →</button>` : ""}
@@ -85,6 +86,7 @@ function cardFab(p) {
     ${["recebido", "producao"].includes(p.status) && p.produto !== "popsocket" ? `<button class="soft mini" data-estudio="${p.id}">Montar no Estúdio</button>` : ""}
     ${p.arte_path && (p.previa_aprovada_em || p.status !== "recebido") ? `<button class="soft mini" data-arte="${p.id}">⬇ Arquivo de impressão</button>` : ""}
     ${!p.visto_fabrica && ABERTOS.includes(p.status) ? `<button class="soft mini" data-visto="${p.id}">Marcar como visto</button>` : ""}
+    ${p.status === "cancelado" ? `<button class="link" data-excl="${p.id}" style="color:var(--urg)">Excluir</button>` : ""}
     <select data-set="${p.id}" aria-label="Mudar status"><option value="">Outro status…</option>${[...FLUXO, "cancelado"].map(s => `<option value="${s}">${ST[s][0]}</option>`).join("")}</select>
    </div></article>`;
 }
@@ -184,6 +186,9 @@ function ligarFabrica() {
   if ($("imprimir")) $("imprimir").onclick = () => window.print();
   $$("[data-av]").forEach(b => b.onclick = ev => { ev.preventDefault(); const p = S.pedidos.find(x => x.id === +b.dataset.av); const prox = FLUXO[FLUXO.indexOf(p.status) + 1]; acao(() => api.mudarStatus([p.id], prox), `${nro(p.id)}: ${ST[prox][0]}`); });
   $$("[data-set]").forEach(s => s.onchange = () => { if (s.value) acao(() => api.mudarStatus([+s.dataset.set], s.value), `${nro(s.dataset.set)}: ${ST[s.value][0]}`); });
+  const excluir = ids => confirmar(ids.length > 1 ? `Excluir ${ids.length} pedidos cancelados?` : `Excluir o pedido ${nro(ids[0])}?`, "Some de vez para a fábrica e para a loja, junto com a foto. Não dá para desfazer.", "Excluir", () => acao(async () => { await api.excluirPedidos(ids); S.pedidos = S.pedidos.filter(p => !(ids.includes(p.id) && p.status === "cancelado")); }, ids.length > 1 ? `${ids.length} pedidos excluídos` : `Pedido ${nro(ids[0])} excluído`));
+  $$("[data-excl]").forEach(b => b.onclick = () => excluir([+b.dataset.excl]));
+  if ($("exclTodos")) $("exclTodos").onclick = () => excluir($$("[data-excl]").map(b => +b.dataset.excl));
   $$("[data-visto]").forEach(b => b.onclick = () => acao(() => api.vistoFabrica(+b.dataset.visto)));
   $$("[data-ir]").forEach(b => b.onclick = () => irAba(b.dataset.ir));
   $$("[data-estudio]").forEach(b => b.onclick = ev => { ev.preventDefault(); window.open(URL_ESTUDIO + (b.dataset.estudio ? "#pedido=" + b.dataset.estudio : ""), "estudio-cs"); });

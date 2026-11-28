@@ -169,7 +169,7 @@ button:disabled{opacity:.55;cursor:default}
 .done .ok svg{width:40px;height:40px}
 
 /* fábrica, logística, admin */
-.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
 @media (max-width:640px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .kpi{background:var(--surface);border:1.5px solid var(--line);border-radius:var(--r-m);padding:10px 12px;text-align:left;color:var(--fg)}
 .kpi.sel{border-color:var(--accent);background:var(--accent-soft)}

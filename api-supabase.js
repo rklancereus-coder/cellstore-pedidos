@@ -112,6 +112,16 @@ function criarApiSupabase(cfg) {
       ok(await sb.from("pedidos").update({ status, ...extra }).in("id", ids));
     },
     async vistoFabrica(id) { ok(await sb.from("pedidos").update({ visto_fabrica: true }).eq("id", id)); },
+    // exclui pedidos cancelados (o banco recusa qualquer outro status); apaga a foto e a arte junto
+    async excluirPedidos(ids) {
+      const ps = ok(await sb.from("pedidos").select("id, status, foto_path, arte_path").in("id", ids)).filter(p => p.status === "cancelado");
+      if (!ps.length) return 0;
+      const fotos = ps.map(p => p.foto_path).filter(Boolean), artes = ps.flatMap(p => p.arte_path ? [p.arte_path, `${p.id}-previa.png`] : []);
+      if (fotos.length) await sb.storage.from("fotos").remove(fotos).catch(() => {});
+      if (artes.length) await sb.storage.from("artes").remove(artes).catch(() => {});
+      ok(await sb.from("pedidos").delete().in("id", ps.map(p => p.id)));
+      return ps.length;
+    },
     async comprasLogistica() { return ok(await sb.from("compras_logistica").select("*")); },
     async mudarCompra(ids, status) { ok(await sb.from("compras").update({ status, visto: true }).in("pedido_id", ids)); },
     async vistoCompra(id) { ok(await sb.from("compras").update({ visto: true }).eq("pedido_id", id)); },
