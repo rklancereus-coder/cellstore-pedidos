@@ -220,7 +220,8 @@ async function ativarAvisos() {
 // endereço do Portal no ar (links de um item: .../#celulares/<aparelho>, .../#estampas/<CÓDIGO>)
 const URL_PORTAL = "https://rklancereus-coder.github.io/cellstore-pedidos/";
 // links curtos (Bitly) para mandar ao cliente; quando houver domínio próprio, é só trocar aqui
-const LINKS_CURTOS = { portal: "https://bit.ly/portal-cellstore", estampas: "https://bit.ly/cellstore-estampas", aparelhos: "https://bit.ly/cellstore-celulares", sos: "https://bit.ly/cellstore-sos" };
+// links diretos (o Bitly gratuito passou a mostrar uma página de aviso antes de abrir, que no celular parece travada)
+const LINKS_CURTOS = { portal: URL_PORTAL, estampas: URL_PORTAL + "#estampas", aparelhos: URL_PORTAL + "#celulares", sos: URL_PORTAL + "#sos" };
 function linkCliente(qual) { return LINKS_CURTOS[qual] || LINKS_CURTOS.portal; }
 const MSG_CLIENTE = {
   estampas: l => `Olá! 😊 Aqui está o catálogo de estampas da Cell Store para a sua capinha personalizada:\n${l}\nEscolha a que mais gostar e me mande o código (ex.: FLO-005).`,

@@ -72,10 +72,15 @@ function avisarNovos() {
 }
 function bip() { try { const c = new (window.AudioContext || window.webkitAudioContext)(), o = c.createOscillator(), g = c.createGain(); o.frequency.value = 880; g.gain.value = .08; o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + .18); } catch (e) { } }
 
+// nada pode deixar a tela parada em "Carregando…": cada etapa da abertura tem prazo
+const comPrazo = (p, ms) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error("O Portal demorou para responder.")), ms))]);
+function telaFalhou(msg) {
+  $("app").innerHTML = `<div class="login"><p class="aviso">${esc(msg)} Confira a internet e toque em Tentar de novo.</p><button class="btn primary" onclick="location.reload()">Tentar de novo</button></div>`;
+}
 async function iniciarSessao() {
   idsConhecidos = null; tela = "inicio";
   $("app").innerHTML = `<p class="carregando">Carregando pedidos…</p>`;
-  try { await recarregar(true); } catch (e) { erroTela(e); }
+  try { await comPrazo(recarregar(true), 25000); } catch (e) { registrarErro("abrir pedidos", e); return telaFalhou(e.message || "Não consegui abrir os pedidos."); }
   desenhar();
 }
 let ouvindo = false, refazerTudo = null;
@@ -105,7 +110,7 @@ function ouvirMudancas() {
 $("sair").onclick = async () => { limparNavegacao(); await api.sair(); S.perfil = null; idsConhecidos = null; usuariosCache = null; desenhar(); };
 
 (async () => {
-  try { S.perfil = await api.sessao(); } catch (e) { S.perfil = null; }
+  try { S.perfil = await comPrazo(api.sessao(), 12000); } catch (e) { registrarErro("conferir login", e); S.perfil = null; }
   ouvirMudancas();
   if (S.perfil) await iniciarSessao(); else desenhar();
   // link mandado ao cliente: .../#estampas abre direto o catálogo de estampas
