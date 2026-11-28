@@ -22,7 +22,31 @@ function telaFabrica() {
   ligarFabrica();
   if (abaFab === "conversas") ligarConversas();
   carregarFotos($("app"));
+  carregarPrevias($("app"));
   if (abaFab === "admin") telaAdmin();
+}
+
+// Miniatura do mockup (feita no Estúdio ao enviar a prévia): substitui a foto quando existir; senão fica a foto
+function miniaturaFab(p) {
+  return p.arte_path ? `<span class="mini-mockup" data-previa="${p.id}-previa.png">${miniatura(p)}</span>` : miniatura(p);
+}
+async function carregarPrevias(raiz) {
+  S.previas ||= {};
+  for (const el of raiz.querySelectorAll("[data-previa]")) {
+    const path = el.dataset.previa;
+    if (S.previas[path] === false) continue;
+    try {
+      if (!S.previas[path]) S.previas[path] = await api.arteUrl(path);
+      const url = S.previas[path], img = new Image();
+      img.onload = () => {
+        el.innerHTML = ""; img.className = "thumb mockup"; img.alt = "Mockup aprovado"; img.title = "Mockup aprovado pelo cliente"; img.style.cursor = "zoom-in";
+        img.onclick = ev => { ev.preventDefault(); modal(`<img src="${url}" alt="Mockup aprovado" style="max-height:70vh;margin:auto;display:block"><button class="btn soft" onclick="fecharModal()">Fechar</button>`); };
+        el.appendChild(img);
+      };
+      img.onerror = () => { S.previas[path] = false; };
+      img.src = url;
+    } catch { S.previas[path] = false; }
+  }
 }
 
 /* ---- Pedidos ---- */
@@ -48,7 +72,7 @@ function cardFab(p) {
   if (p.pers === "foto") det = p.foto_path ? (p.foto_alerta ? `Foto anexada <span class="tag warn">pode sair pixelada</span>` : "Foto anexada") : `<span class="tag urg">Aguardando foto no WhatsApp</span>`;
   return `<article class="card ${p.urgente && ABERTOS.includes(p.status) ? "urg" : ""}">
    <div class="hd"><b>${esc(rotuloLoja(p))}</b><span class="num">${nro(p.id)}</span>${!p.visto_fabrica && ABERTOS.includes(p.status) ? `<span class="tag new">${p.editado ? "Editado" : "Novo"}</span>` : p.editado && p.status === "recebido" ? `<span class="tag">Editado</span>` : ""}${p.urgente ? `<span class="tag urg">Urgente</span>` : ""}${atraso ? `<span class="tag urg">Atrasado</span>` : ""}${p.previa_aprovada_em ? `<span class="tag" style="background:var(--ok-soft);color:var(--ok)">Prévia aprovada</span>` : p.previa_enviada_em ? `<span class="tag warn">Prévia enviada</span>` : ""}${p.exemplo ? `<span class="tag">exemplo</span>` : ""}<span class="right">${brl(p.valor_total)}</span></div>
-   <div class="row-media">${miniatura(p)}<div>
+   <div class="row-media">${miniaturaFab(p)}<div>
     <div class="what">${p.qtd > 1 ? p.qtd + "× " : ""}${PROD[p.produto]}${p.produto !== "popsocket" ? " · " + esc(p.celular) : ""}</div>
     ${foraLista(p) ? `<div class="sub">${TAG_FORA}</div>` : ""}
     <div class="sub">${PERS[p.pers]} · ${det}</div>
@@ -77,7 +101,7 @@ function abaProducao() {
    <div class="so-imprimir"><h2>Ficha de produção · ${fmtD(hoje())}</h2></div>
    ${grupos.map(([k, ps]) => `<section class="grupo"><h3>${esc(k)} <small>${ps.reduce((a, p) => a + p.qtd, 0)} un.</small></h3>
      ${ps.map(p => `<label class="ficha">${p.status === "recebido" ? `<input type="checkbox" data-sel="${p.id}" checked>` : `<span class="tag" style="background:var(--warn-soft);color:var(--warn)">Em produção</span>`}
-       <div class="row-media">${miniatura(p)}<div>
+       <div class="row-media">${miniaturaFab(p)}<div>
         <div class="big">${p.pers === "foto" ? "FOTO" : esc(p.codigo)}${p.pers === "nome" ? ` · “${esc(p.texto_nome)}”` : ""}${p.qtd > 1 ? ` · ${p.qtd}×` : ""}</div>
         <div class="sub">${esc(rotuloLoja(p))} · ${nro(p.id)} · entrega <b>${fmtD(p.entrega)}</b>${p.urgente ? ` · <b style="color:var(--urg)">URGENTE</b>` : ""}${p.pers === "foto" && !p.foto_path ? ` · <b style="color:var(--urg)">sem foto ainda</b>` : ""}</div>
         ${p.obs ? `<div class="sub">Obs.: ${esc(p.obs)}</div>` : ""}${p.compra && p.compra.status !== "entregue" ? `<div class="sub" style="color:var(--warn)">Capinha lisa ainda com a logística (${CST[p.compra.status][0].toLowerCase()})</div>` : ""}

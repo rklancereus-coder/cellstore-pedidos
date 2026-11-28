@@ -672,3 +672,6 @@ a.cat-entrada{text-decoration:none}
 
 /* atalho para o Estúdio CS Case (app da fábrica) */
 .tabs .estudio-btn{margin-left:auto;background:linear-gradient(90deg,#6a4cf0,#d81b7a);color:#fff;border:0;border-radius:999px;padding:8px 14px;font-weight:700;white-space:nowrap}
+
+/* miniatura do mockup aprovado (Estúdio CS Case): capinha inteira, sem cortar */
+.thumb.mockup{object-fit:contain;background:transparent;box-shadow:none}
