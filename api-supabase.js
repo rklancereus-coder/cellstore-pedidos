@@ -129,6 +129,7 @@ function criarApiSupabase(cfg) {
     async conversas() { return ok(await sb.from("wa_conversas").select("*").order("ultima_msg_em", { ascending: false }).limit(200)); },
     async mensagens(conversaId) { return ok(await sb.from("wa_mensagens").select("*").eq("conversa_id", conversaId).order("id", { ascending: true }).limit(400)); },
     async waAcao(acao, dados) { return funcao("whatsapp-enviar", { acao, ...dados }); },
+    async arteUrl(path, nome) { return ok(await sb.storage.from("artes").createSignedUrl(path, 600, { download: nome })).signedUrl; },
     async fotoUrl(path) { return ok(await sb.storage.from("fotos").createSignedUrl(path, 3600)).signedUrl; },
     // um pedido só (usado para atualizar a lista sem baixar tudo de novo)
     async pedido(id) { const p = ok(await sb.from("pedidos").select(CAMPOS).eq("id", id).maybeSingle()); return p ? umaCompra(p) : null; },

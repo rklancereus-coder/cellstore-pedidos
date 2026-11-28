@@ -1,11 +1,13 @@
 /* ---------- FÁBRICA (e administrador) ---------- */
 let abaFab = "pedidos", filtroFab = { status: "aberto", loja: "todas", busca: "" }, mesSel = hoje().slice(0, 7);
+// Estúdio CS Case (app da fábrica para montar mockups): abre sempre na mesma aba do navegador
+const URL_ESTUDIO = location.hostname.endsWith("github.io") ? "/cellstore-mockup/" : "https://rklancereus-coder.github.io/cellstore-mockup/";
 const ABAS_FAB = [["pedidos", "Pedidos"], ["conversas", "Conversas"], ["producao", "Produção do dia"], ["envios", "Envios"], ["numeros", "Números"], ["fechamento", "Fechamento"]];
 
 function telaFabrica() {
   const novos = S.pedidos.filter(p => !p.visto_fabrica && ABERTOS.includes(p.status)).length;
   const abas = [...ABAS_FAB, ...(papel() === "admin" ? [["admin", "Administração"]] : [])];
-  let html = faixaAvisos() + `<div class="tabs noprint" style="margin-top:0">${abas.map(([k, n]) => `<button data-fab="${k}" class="${abaFab === k ? "on" : ""}">${n}${k === "pedidos" && novos ? ` · ${novos} novo${novos > 1 ? "s" : ""}` : ""}${k === "conversas" && naoLidas() ? ` · ${naoLidas()}` : ""}</button>`).join("")}</div>`;
+  let html = faixaAvisos() + `<div class="tabs noprint" style="margin-top:0">${abas.map(([k, n]) => `<button data-fab="${k}" class="${abaFab === k ? "on" : ""}">${n}${k === "pedidos" && novos ? ` · ${novos} novo${novos > 1 ? "s" : ""}` : ""}${k === "conversas" && naoLidas() ? ` · ${naoLidas()}` : ""}</button>`).join("")}<button class="estudio-btn" data-estudio="">Estúdio CS Case ↗</button></div>`;
   if (abaFab === "pedidos") html += abaPedidos();
   if (abaFab === "conversas") html += abaConversas();
   if (abaFab === "producao") html += abaProducao();
@@ -45,7 +47,7 @@ function cardFab(p) {
   if (p.pers === "catalogo") det = `Estampa <b>${esc(p.codigo)}</b>`;
   if (p.pers === "foto") det = p.foto_path ? (p.foto_alerta ? `Foto anexada <span class="tag warn">pode sair pixelada</span>` : "Foto anexada") : `<span class="tag urg">Aguardando foto no WhatsApp</span>`;
   return `<article class="card ${p.urgente && ABERTOS.includes(p.status) ? "urg" : ""}">
-   <div class="hd"><b>${esc(rotuloLoja(p))}</b><span class="num">${nro(p.id)}</span>${!p.visto_fabrica && ABERTOS.includes(p.status) ? `<span class="tag new">${p.editado ? "Editado" : "Novo"}</span>` : p.editado && p.status === "recebido" ? `<span class="tag">Editado</span>` : ""}${p.urgente ? `<span class="tag urg">Urgente</span>` : ""}${atraso ? `<span class="tag urg">Atrasado</span>` : ""}${p.exemplo ? `<span class="tag">exemplo</span>` : ""}<span class="right">${brl(p.valor_total)}</span></div>
+   <div class="hd"><b>${esc(rotuloLoja(p))}</b><span class="num">${nro(p.id)}</span>${!p.visto_fabrica && ABERTOS.includes(p.status) ? `<span class="tag new">${p.editado ? "Editado" : "Novo"}</span>` : p.editado && p.status === "recebido" ? `<span class="tag">Editado</span>` : ""}${p.urgente ? `<span class="tag urg">Urgente</span>` : ""}${atraso ? `<span class="tag urg">Atrasado</span>` : ""}${p.previa_aprovada_em ? `<span class="tag" style="background:var(--ok-soft);color:var(--ok)">Prévia aprovada</span>` : p.previa_enviada_em ? `<span class="tag warn">Prévia enviada</span>` : ""}${p.exemplo ? `<span class="tag">exemplo</span>` : ""}<span class="right">${brl(p.valor_total)}</span></div>
    <div class="row-media">${miniatura(p)}<div>
     <div class="what">${p.qtd > 1 ? p.qtd + "× " : ""}${PROD[p.produto]}${p.produto !== "popsocket" ? " · " + esc(p.celular) : ""}</div>
     ${foraLista(p) ? `<div class="sub">${TAG_FORA}</div>` : ""}
@@ -56,6 +58,8 @@ function cardFab(p) {
    <div class="acts"><span class="stline" style="margin-right:auto;--c:var(${cor})">${nome}</span>
     ${PROX[p.status] ? `<button class="primary" data-av="${p.id}">${PROX[p.status]} →</button>` : ""}
     ${p.status === "pronto" ? `<button class="soft mini" data-ir="envios">Enviar na aba Envios →</button>` : ""}
+    ${["recebido", "producao"].includes(p.status) && p.produto !== "popsocket" ? `<button class="soft mini" data-estudio="${p.id}">Montar no Estúdio</button>` : ""}
+    ${p.arte_path ? `<button class="soft mini" data-arte="${p.id}">⬇ Arquivo de impressão</button>` : ""}
     ${!p.visto_fabrica && ABERTOS.includes(p.status) ? `<button class="soft mini" data-visto="${p.id}">Marcar como visto</button>` : ""}
     <select data-set="${p.id}" aria-label="Mudar status"><option value="">Outro status…</option>${[...FLUXO, "cancelado"].map(s => `<option value="${s}">${ST[s][0]}</option>`).join("")}</select>
    </div></article>`;
@@ -77,6 +81,7 @@ function abaProducao() {
         <div class="big">${p.pers === "foto" ? "FOTO" : esc(p.codigo)}${p.pers === "nome" ? ` · “${esc(p.texto_nome)}”` : ""}${p.qtd > 1 ? ` · ${p.qtd}×` : ""}</div>
         <div class="sub">${esc(rotuloLoja(p))} · ${nro(p.id)} · entrega <b>${fmtD(p.entrega)}</b>${p.urgente ? ` · <b style="color:var(--urg)">URGENTE</b>` : ""}${p.pers === "foto" && !p.foto_path ? ` · <b style="color:var(--urg)">sem foto ainda</b>` : ""}</div>
         ${p.obs ? `<div class="sub">Obs.: ${esc(p.obs)}</div>` : ""}${p.compra && p.compra.status !== "entregue" ? `<div class="sub" style="color:var(--warn)">Capinha lisa ainda com a logística (${CST[p.compra.status][0].toLowerCase()})</div>` : ""}
+        ${p.arte_path ? `<button class="soft mini noprint" data-arte="${p.id}" style="margin-top:6px">⬇ Arquivo 300 dpi${p.previa_aprovada_em ? "" : " (prévia ainda não aprovada)"}</button>` : ""}
        </div></div>${p.status === "producao" ? `<button class="primary mini noprint" data-av="${p.id}">Pronto →</button>` : "<span></span>"}</label>`).join("")}
    </section>`).join("")}`;
 }
@@ -157,6 +162,14 @@ function ligarFabrica() {
   $$("[data-set]").forEach(s => s.onchange = () => { if (s.value) acao(() => api.mudarStatus([+s.dataset.set], s.value), `${nro(s.dataset.set)}: ${ST[s.value][0]}`); });
   $$("[data-visto]").forEach(b => b.onclick = () => acao(() => api.vistoFabrica(+b.dataset.visto)));
   $$("[data-ir]").forEach(b => b.onclick = () => irAba(b.dataset.ir));
+  $$("[data-estudio]").forEach(b => b.onclick = ev => { ev.preventDefault(); window.open(URL_ESTUDIO + (b.dataset.estudio ? "#pedido=" + b.dataset.estudio : ""), "estudio-cs"); });
+  $$("[data-arte]").forEach(b => b.onclick = async ev => {
+    ev.preventDefault(); ev.stopPropagation();
+    const p = S.pedidos.find(x => x.id === +b.dataset.arte);
+    try {
+      const a = document.createElement("a"); a.href = await api.arteUrl(p.arte_path, `pedido-${p.id}-impressao-300dpi.png`); a.download = ""; a.click();
+    } catch (e) { registrarErro("arquivo de impressão", e); toast("Não consegui abrir o arquivo de impressão."); }
+  });
   if ($("iniciarSel")) $("iniciarSel").onclick = () => { const ids = $$("[data-sel]:checked").map(x => +x.dataset.sel); if (!ids.length) return toast("Marque pelo menos um pedido."); acao(() => api.mudarStatus(ids, "producao"), `${ids.length} pedido${ids.length > 1 ? "s" : ""} em produção`); };
   $$("[data-gerar]").forEach(b => b.onclick = () => {
     const loja = b.dataset.gerar, ids = $$(`[data-rom="${loja}"]:checked`).map(x => +x.value);

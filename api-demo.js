@@ -140,6 +140,7 @@ function criarApiDemo() {
     async conversas() { exigir("fabrica", "admin"); return []; },
     async mensagens() { return []; },
     async waAcao() { throw new Error("No modo demonstração o WhatsApp não está ligado."); },
+    async arteUrl() { throw new Error("No modo demonstração não há arquivos de impressão."); },
     async fotoUrl(path) { exigir(); const f = db.fotos[path]; if (!f) throw new Error("Foto não encontrada."); return f; },
     ouvir(f) { ouvintes.push(f); },
     // administração
