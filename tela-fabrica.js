@@ -26,6 +26,15 @@ function telaFabrica() {
   if (abaFab === "admin") telaAdmin();
 }
 
+// Arquivos de impressão do pedido: um só ("123.png") ou um por capinha ("123-1.png,123-2.png")
+const artesDe = p => (p.arte_path || "").split(",").map(s => s.trim()).filter(Boolean);
+function botoesArte(p, classe, rotuloUnico) {
+  if (!p.arte_path || !(p.previa_aprovada_em || p.status !== "recebido")) return "";
+  const L = artesDe(p);
+  if (L.length === 1) return `<button class="${classe}" data-arte="${p.id}" data-arq="0">${rotuloUnico}</button>`;
+  return L.map((_, i) => `<button class="${classe}" data-arte="${p.id}" data-arq="${i}">⬇ Capinha ${i + 1}</button>`).join("");
+}
+
 // Miniatura do mockup (feita no Estúdio ao enviar a prévia): substitui a foto quando existir; senão fica a foto
 function miniaturaFab(p) {
   return p.arte_path ? `<span class="mini-mockup" data-previa="${p.id}-previa.png">${miniatura(p)}</span>` : miniatura(p);
@@ -84,7 +93,7 @@ function cardFab(p) {
     ${PROX[p.status] ? `<button class="primary" data-av="${p.id}">${PROX[p.status]} →</button>` : ""}
     ${p.status === "pronto" ? `<button class="soft mini" data-ir="envios">Enviar na aba Envios →</button>` : ""}
     ${["recebido", "producao"].includes(p.status) && p.produto !== "popsocket" ? `<button class="soft mini" data-estudio="${p.id}">Montar no Estúdio</button>` : ""}
-    ${p.arte_path && (p.previa_aprovada_em || p.status !== "recebido") ? `<button class="soft mini" data-arte="${p.id}">⬇ Arquivo de impressão</button>` : ""}
+    ${botoesArte(p, "soft mini", "⬇ Arquivo de impressão")}
     ${!p.visto_fabrica && ABERTOS.includes(p.status) ? `<button class="soft mini" data-visto="${p.id}">Marcar como visto</button>` : ""}
     ${p.status === "cancelado" ? `<button class="link" data-excl="${p.id}" style="color:var(--urg)">Excluir</button>` : ""}
     <select data-set="${p.id}" aria-label="Mudar status"><option value="">Outro status…</option>${[...FLUXO, "cancelado"].map(s => `<option value="${s}">${ST[s][0]}</option>`).join("")}</select>
@@ -107,7 +116,7 @@ function abaProducao() {
         <div class="big">${p.pers === "foto" ? "FOTO" : esc(p.codigo)}${p.pers === "nome" ? ` · “${esc(p.texto_nome)}”` : ""}${p.qtd > 1 ? ` · ${p.qtd}×` : ""}</div>
         <div class="sub">${esc(rotuloLoja(p))} · ${nro(p.id)} · entrega <b>${fmtD(p.entrega)}</b>${p.urgente ? ` · <b style="color:var(--urg)">URGENTE</b>` : ""}${p.pers === "foto" && !p.foto_path ? ` · <b style="color:var(--urg)">sem foto ainda</b>` : ""}</div>
         ${p.obs ? `<div class="sub">Obs.: ${esc(p.obs)}</div>` : ""}${p.compra && p.compra.status !== "entregue" ? `<div class="sub" style="color:var(--warn)">Capinha lisa ainda com a logística (${CST[p.compra.status][0].toLowerCase()})</div>` : ""}
-        ${p.arte_path && (p.previa_aprovada_em || p.status !== "recebido") ? `<button class="soft mini noprint" data-arte="${p.id}" style="margin-top:6px">⬇ Arquivo 300 dpi</button>` : ""}
+        ${p.arte_path && (p.previa_aprovada_em || p.status !== "recebido") ? `<div class="noprint" style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">${botoesArte(p, "soft mini noprint", "⬇ Arquivo 300 dpi")}</div>` : ""}
        </div></div>${p.status === "producao" ? `<button class="primary mini noprint" data-av="${p.id}">Pronto →</button>` : "<span></span>"}</label>`).join("")}
    </section>`).join("")}`;
 }
@@ -194,9 +203,10 @@ function ligarFabrica() {
   $$("[data-estudio]").forEach(b => b.onclick = ev => { ev.preventDefault(); window.open(URL_ESTUDIO + (b.dataset.estudio ? "#pedido=" + b.dataset.estudio : ""), "estudio-cs"); });
   $$("[data-arte]").forEach(b => b.onclick = async ev => {
     ev.preventDefault(); ev.stopPropagation();
-    const p = S.pedidos.find(x => x.id === +b.dataset.arte);
+    const p = S.pedidos.find(x => x.id === +b.dataset.arte), L = artesDe(p), i = +(b.dataset.arq || 0);
     try {
-      const a = document.createElement("a"); a.href = await api.arteUrl(p.arte_path, `pedido-${p.id}-impressao-300dpi.png`); a.download = ""; a.click();
+      const nome = L.length > 1 ? `pedido-${p.id}-capinha-${i + 1}-300dpi.png` : `pedido-${p.id}-impressao-300dpi.png`;
+      const a = document.createElement("a"); a.href = await api.arteUrl(L[i], nome); a.download = ""; a.click();
     } catch (e) { registrarErro("arquivo de impressão", e); toast("Não consegui abrir o arquivo de impressão."); }
   });
   if ($("iniciarSel")) $("iniciarSel").onclick = () => { const ids = $$("[data-sel]:checked").map(x => +x.dataset.sel); if (!ids.length) return toast("Marque pelo menos um pedido."); acao(() => api.mudarStatus(ids, "producao"), `${ids.length} pedido${ids.length > 1 ? "s" : ""} em produção`); };
