@@ -129,7 +129,24 @@ function criarApiDemo() {
     },
     async mudarCompra(ids, status) { exigir("logistica", "fabrica", "admin"); ids.forEach(id => { const c = db.compras.find(x => x.pedido_id === id); if (c) { c.status = status; c.visto = true; } }); avisar(); },
     async vistoCompra(id) { exigir("logistica", "fabrica", "admin"); const c = db.compras.find(x => x.pedido_id === id); if (c) { c.visto = true; avisar(); } },
-    async romaneios() { const u = exigir("loja", "fabrica", "admin"); return db.romaneios.filter(r => u.papel !== "loja" || r.loja_id === u.loja_id); },
+    async retiradasLogistica() {
+      exigir("logistica", "fabrica", "admin");
+      const nomeL = id => (db.lojas.find(l => l.id === id) || {}).nome;
+      return db.pedidos.filter(p => p.status === "pronto" || (["enviado", "na_loja", "entregue"].includes(p.status) && p.romaneio_id)).map(p => ({
+        pedido_id: p.id, produto: p.produto, pers: p.pers, codigo: p.codigo, celular: p.celular, qtd: p.qtd, urgente: p.urgente, status: p.status,
+        pronto_em: p.pronto_em || p.criado_em, entrega: p.entrega, romaneio_id: p.romaneio_id, destino_id: p.retirada_loja_id || p.loja_id,
+        destino: nomeL(p.retirada_loja_id || p.loja_id), loja: nomeL(p.loja_id), exemplo: p.exemplo }));
+    },
+    async gerarRemessa(loja_id, ids) {
+      exigir("logistica", "fabrica", "admin");
+      const ps = ids.map(id => db.pedidos.find(x => x.id === id));
+      if (!ids.length || ps.some(p => !p || p.status !== "pronto" || (p.retirada_loja_id || p.loja_id) !== loja_id)) throw new Error("Alguma capa marcada não está mais pronta ou é de outra loja. Atualize a tela e tente de novo.");
+      const r = { id: ++db.seqRom, loja_id, criado_em: agora(), recebido_em: null };
+      db.romaneios.push(r);
+      ps.forEach(p => { p.status = "enviado"; p.romaneio_id = r.id; marcaEtapa(p, "enviado"); });
+      avisar(); return r;
+    },
+    async romaneios() { const u = exigir("loja", "fabrica", "admin", "logistica"); return db.romaneios.filter(r => u.papel !== "loja" || r.loja_id === u.loja_id); },
     async criarRomaneio(loja_id, ids) {
       exigir("fabrica", "admin");
       const r = { id: ++db.seqRom, loja_id, criado_em: agora(), recebido_em: null };

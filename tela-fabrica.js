@@ -1,5 +1,5 @@
 /* ---------- FÁBRICA (e administrador) ---------- */
-let abaFab = "pedidos", filtroFab = { status: "aberto", loja: "todas", busca: "" }, mesSel = hoje().slice(0, 7);
+let abaFab = "pedidos", filtroFab = { status: "afazer", loja: "todas", busca: "" }, mesSel = hoje().slice(0, 7);
 // Estúdio CS Case (app da fábrica para montar mockups): abre sempre na mesma aba do navegador
 const URL_ESTUDIO = location.hostname.endsWith("github.io") ? "/cellstore-mockup/" : "https://rklancereus-coder.github.io/cellstore-mockup/";
 const ABAS_FAB = [["pedidos", "Pedidos"], ["conversas", "Conversas"], ["producao", "Produção do dia"], ["envios", "Envios"], ["numeros", "Números"], ["fechamento", "Fechamento"]];
@@ -59,19 +59,36 @@ async function carregarPrevias(raiz) {
 }
 
 /* ---- Pedidos ---- */
+// os quadrinhos mostram com quem o pedido está agora
+const ETAPAS_FAB = {
+  afazer: ["recebido", "producao"],     // a fábrica ainda precisa fazer
+  pronto: ["pronto"],                   // na saída da fábrica, esperando a logística retirar
+  rota: ["enviado", "na_loja"],         // com a logística ou já na loja, esperando o cliente
+  entregue: ["entregue"], cancelado: ["cancelado"]
+};
+const diasParado = p => p.status === "pronto" && p.pronto_em ? Math.floor((Date.now() - new Date(p.pronto_em)) / 864e5) : 0;
 function abaPedidos() {
-  const T = S.pedidos, c = s => T.filter(p => p.status === s).length;
+  const T = S.pedidos, c = s => T.filter(p => p.status === s).length, em = k => T.filter(p => ETAPAS_FAB[k].includes(p.status));
   const q = semAcento(filtroFab.busca).trim(), qn = soNumeros(filtroFab.busca);
   let L = T.filter(p => filtroFab.loja === "todas" || p.loja_id === filtroFab.loja);
-  L = filtroFab.status === "aberto" ? L.filter(p => ABERTOS.includes(p.status)) : filtroFab.status === "todos" ? L : L.filter(p => p.status === filtroFab.status);
+  const mesAtual = hoje().slice(0, 7), doMes = p => (p.entregue_em || p.data_pedido || "").slice(0, 7) === mesAtual;
+  L = filtroFab.status === "todos" ? L : L.filter(p => (ETAPAS_FAB[filtroFab.status] || [filtroFab.status]).includes(p.status) && (filtroFab.status !== "entregue" || doMes(p)));
   if (q) L = L.filter(p => semAcento(`${p.cliente} ${p.vendedor} ${p.codigo || ""} ${p.celular} ${p.texto_nome || ""}`).includes(q) || (qn && (String(p.id) === qn || soNumeros(p.whats).includes(qn))));
   L.sort((a, b) => (a.visto_fabrica - b.visto_fabrica) || (b.urgente - a.urgente) || a.entrega.localeCompare(b.entrega) || a.id - b.id);
-  const k = [["aberto", "Em aberto", T.filter(p => ABERTOS.includes(p.status)).length], ["recebido", "Recebidos", c("recebido")], ["producao", "Em produção", c("producao")], ["pronto", "Prontos", c("pronto")], ["cancelado", "Cancelados", c("cancelado")], ["todos", "Todos", T.length]];
-  return `<div class="kpis">${k.map(([s, n, v]) => `<button class="kpi ${filtroFab.status === s ? "sel" : ""}" data-st="${s}"><b>${v}</b><span>${n}</span></button>`).join("")}</div>
+  const parados = em("pronto").filter(p => diasParado(p) >= 3).length;
+  const k = [
+    ["afazer", "A fazer · fábrica", em("afazer").length, `${c("recebido")} novo${c("recebido") === 1 ? "" : "s"} · ${c("producao")} em produção`],
+    ["pronto", "Prontos na saída", em("pronto").length, parados ? `${parados} parado${parados > 1 ? "s" : ""} há 3+ dias` : "logística retira"],
+    ["rota", "Logística / loja", em("rota").length, `${c("enviado")} a caminho · ${c("na_loja")} na loja`],
+    ["entregue", "Entregues no mês", T.filter(p => p.status === "entregue" && doMes(p)).length, "ao cliente"],
+    ["cancelado", "Cancelados", c("cancelado"), ""], ["todos", "Todos", T.length, ""]];
+  const selecao = ["pronto", "rota"].includes(filtroFab.status) && L.length;
+  return `<div class="kpis">${k.map(([s, n, v, d]) => `<button class="kpi ${filtroFab.status === s ? "sel" : ""}" data-st="${s}"><b>${v}</b><span>${n}</span>${d ? `<small class="kpi-d${s === "pronto" && parados ? " alerta" : ""}">${d}</small>` : ""}</button>`).join("")}</div>
+   ${selecao ? `<div class="bar"><label class="toggle" style="padding:8px 10px;font-size:13px"><input type="checkbox" id="selTodos"> Marcar todos</label><span class="sub" style="flex:1">Pedido que já foi entregue ao cliente sem passar pelas etapas? Marque e finalize de uma vez.</span><button class="soft mini" id="entregarSel">Marcar como entregues ao cliente</button></div>` : ""}
    <div class="bar"><select id="floja" aria-label="Filtrar por loja"><option value="todas">Todas as lojas</option>${S.lojas.map(l => `<option value="${l.id}" ${filtroFab.loja === l.id ? "selected" : ""}>${esc(l.nome)}</option>`).join("")}</select>
    <div class="busca">${ICON.lupa}<input id="fbusca" type="search" placeholder="Buscar cliente, código, modelo ou nº" value="${esc(filtroFab.busca)}"></div></div>
    ${filtroFab.status === "cancelado" && L.length ? `<div class="bar"><span class="sub" style="flex:1">Cancelados não entram nos números nem no fechamento. Excluir apaga de vez, com a foto.</span><button class="soft mini" id="exclTodos" style="color:var(--urg)">Excluir ${L.length > 1 ? `os ${L.length} cancelados` : "o cancelado"}</button></div>` : ""}
-   <div class="list">${L.length ? L.slice(0, 300).map(cardFab).join("") : `<div class="empty">Nenhum pedido aqui. Quando uma loja enviar, ele aparece no topo com o selo <b>Novo</b>.</div>`}</div>`;
+   <div class="list">${L.length ? L.slice(0, 300).map(cardFab).join("") : `<div class="empty">${filtroFab.status === "afazer" ? "Nada para a fábrica fazer agora. Quando uma loja enviar, o pedido aparece aqui com o selo <b>Novo</b>." : "Nenhum pedido aqui."}</div>`}</div>`;
 }
 function cardFab(p) {
   const [nome, cor] = ST[p.status];
@@ -81,7 +98,7 @@ function cardFab(p) {
   if (p.pers === "catalogo") det = `Estampa <b>${esc(p.codigo)}</b>`;
   if (p.pers === "foto") det = p.foto_path ? (p.foto_alerta ? `Foto anexada <span class="tag warn">pode sair pixelada</span>` : "Foto anexada") : `<span class="tag urg">Aguardando foto no WhatsApp</span>`;
   return `<article class="card ${p.urgente && ABERTOS.includes(p.status) ? "urg" : ""}">
-   <div class="hd"><b>${esc(rotuloLoja(p))}</b><span class="num">${nro(p.id)}</span>${!p.visto_fabrica && ABERTOS.includes(p.status) ? `<span class="tag new">${p.editado ? "Editado" : "Novo"}</span>` : p.editado && p.status === "recebido" ? `<span class="tag">Editado</span>` : ""}${p.urgente ? `<span class="tag urg">Urgente</span>` : ""}${atraso ? `<span class="tag urg">Atrasado</span>` : ""}${p.previa_aprovada_em ? `<span class="tag" style="background:var(--ok-soft);color:var(--ok)">Prévia aprovada</span>` : p.previa_enviada_em ? `<span class="tag warn">Prévia enviada</span>` : ""}${p.exemplo ? `<span class="tag">exemplo</span>` : ""}<span class="right">${brl(p.valor_total)}</span></div>
+   <div class="hd">${["pronto", "rota"].includes(filtroFab.status) && abaFab === "pedidos" ? `<input type="checkbox" data-fsel="${p.id}" aria-label="Selecionar ${nro(p.id)}" style="width:20px;height:20px;accent-color:var(--accent)">` : ""}<b>${esc(rotuloLoja(p))}</b><span class="num">${nro(p.id)}</span>${diasParado(p) >= 3 ? `<span class="tag urg">Parado na saída há ${diasParado(p)} dias</span>` : ""}${!p.visto_fabrica && ABERTOS.includes(p.status) ? `<span class="tag new">${p.editado ? "Editado" : "Novo"}</span>` : p.editado && p.status === "recebido" ? `<span class="tag">Editado</span>` : ""}${p.urgente ? `<span class="tag urg">Urgente</span>` : ""}${atraso ? `<span class="tag urg">Atrasado</span>` : ""}${p.previa_aprovada_em ? `<span class="tag" style="background:var(--ok-soft);color:var(--ok)">Prévia aprovada</span>` : p.previa_enviada_em ? `<span class="tag warn">Prévia enviada</span>` : ""}${p.exemplo ? `<span class="tag">exemplo</span>` : ""}<span class="right">${brl(p.valor_total)}</span></div>
    <div class="row-media">${miniaturaFab(p)}<div>
     <div class="what">${p.qtd > 1 ? p.qtd + "× " : ""}${PROD[p.produto]}${p.produto !== "popsocket" ? " · " + esc(p.celular) : ""}</div>
     ${foraLista(p) ? `<div class="sub">${TAG_FORA}</div>` : ""}
@@ -91,7 +108,7 @@ function cardFab(p) {
     ${linhaLisa(p)}</div></div>
    <div class="acts"><span class="stline" style="margin-right:auto;--c:var(${cor})">${nome}</span>
     ${PROX[p.status] ? `<button class="primary" data-av="${p.id}">${PROX[p.status]} →</button>` : ""}
-    ${p.status === "pronto" ? `<button class="soft mini" data-ir="envios">Enviar na aba Envios →</button>` : ""}
+    ${p.status === "pronto" ? `<span class="sub">Na saída · a logística retira</span>` : ""}
     ${["recebido", "producao"].includes(p.status) && p.produto !== "popsocket" ? `<button class="soft mini" data-estudio="${p.id}">Montar no Estúdio</button>` : ""}
     ${botoesArte(p, "soft mini", "⬇ Arquivo de impressão")}
     ${!p.visto_fabrica && ABERTOS.includes(p.status) ? `<button class="soft mini" data-visto="${p.id}">Marcar como visto</button>` : ""}
@@ -127,7 +144,7 @@ function abaEnvios() {
   // separa pela loja para onde a capinha vai (pedidos da loja online vão para a loja de retirada)
   const porLoja = S.lojas.map(l => ({ l, ps: prontos.filter(p => destinoLoja(p) === l.id) })).filter(x => x.ps.length);
   const roms = S.romaneios.slice().sort((a, b) => b.id - a.id).slice(0, 30);
-  return `<h2>Prontos para enviar</h2>
+  return `<h2>Prontos na saída</h2><p class="lead" style="margin:6px 0 0">Quem gera a remessa é a <b>logística</b>, quando retira as capas (tela dela: <b>Retirar na fábrica</b>). Use os botões abaixo só se a fábrica precisar despachar direto.</p>
    ${porLoja.length ? porLoja.map(({ l, ps }) => `<section class="card" style="margin-top:12px"><div class="hd"><h3>${esc(l.nome)}</h3><span class="tag">${ps.length} pedido${ps.length > 1 ? "s" : ""}</span></div>
      ${ps.map(p => `<label class="hd" style="gap:10px"><input type="checkbox" data-rom="${l.id}" value="${p.id}" checked style="width:20px;height:20px;accent-color:var(--accent)"><span class="num">${nro(p.id)}</span><span class="sub">${p.retirada_loja_id ? `<b>${esc(nomeLoja(p.loja_id))}</b> · ` : ""}${descr(p)}${p.produto !== "popsocket" ? " · " + esc(p.celular) : ""} · ${esc(p.cliente) || "—"}</span></label>`).join("")}
      <button class="btn primary" data-gerar="${l.id}" style="padding:12px">Gerar romaneio e enviar para ${esc(l.nome)}</button></section>`).join("")
@@ -198,6 +215,12 @@ function ligarFabrica() {
   const excluir = ids => confirmar(ids.length > 1 ? `Excluir ${ids.length} pedidos cancelados?` : `Excluir o pedido ${nro(ids[0])}?`, "Some de vez para a fábrica e para a loja, junto com a foto. Não dá para desfazer.", "Excluir", () => acao(async () => { await api.excluirPedidos(ids); S.pedidos = S.pedidos.filter(p => !(ids.includes(p.id) && p.status === "cancelado")); }, ids.length > 1 ? `${ids.length} pedidos excluídos` : `Pedido ${nro(ids[0])} excluído`));
   $$("[data-excl]").forEach(b => b.onclick = () => excluir([+b.dataset.excl]));
   if ($("exclTodos")) $("exclTodos").onclick = () => excluir($$("[data-excl]").map(b => +b.dataset.excl));
+  if ($("selTodos")) $("selTodos").onchange = e => $$("[data-fsel]").forEach(x => x.checked = e.target.checked);
+  if ($("entregarSel")) $("entregarSel").onclick = () => {
+    const ids = $$("[data-fsel]:checked").map(x => +x.dataset.fsel);
+    if (!ids.length) return toast("Marque os pedidos que já foram entregues.");
+    confirmar(`Marcar ${ids.length} pedido${ids.length > 1 ? "s" : ""} como entregue${ids.length > 1 ? "s" : ""}?`, "Use para pedidos que já chegaram no cliente sem passar pela remessa. Eles saem das listas e entram em Entregues.", "Marcar como entregues", () => acao(() => api.mudarStatus(ids, "entregue"), `${ids.length} pedido${ids.length > 1 ? "s" : ""} entregue${ids.length > 1 ? "s" : ""}`));
+  };
   $$("[data-visto]").forEach(b => b.onclick = () => acao(() => api.vistoFabrica(+b.dataset.visto)));
   $$("[data-ir]").forEach(b => b.onclick = () => irAba(b.dataset.ir));
   $$("[data-estudio]").forEach(b => b.onclick = ev => { ev.preventDefault(); window.open(URL_ESTUDIO + (b.dataset.estudio ? "#pedido=" + b.dataset.estudio : ""), "estudio-cs"); });

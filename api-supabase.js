@@ -125,6 +125,9 @@ function criarApiSupabase(cfg) {
     async comprasLogistica() { return ok(await sb.from("compras_logistica").select("*")); },
     async mudarCompra(ids, status) { ok(await sb.from("compras").update({ status, visto: true }).in("pedido_id", ids)); },
     async vistoCompra(id) { ok(await sb.from("compras").update({ visto: true }).eq("pedido_id", id)); },
+    // logística: capas prontas na saída da fábrica (sem cliente e sem preço) e geração da remessa
+    async retiradasLogistica() { return ok(await sb.from("retiradas_logistica").select("*")); },
+    async gerarRemessa(loja_id, ids) { return { id: ok(await sb.rpc("gerar_remessa", { p_loja: loja_id, p_ids: ids })) }; },
     async romaneios() { return ok(await sb.from("romaneios").select("*").order("id", { ascending: false }).limit(200)); },
     async criarRomaneio(loja_id, ids) {
       const r = ok(await sb.from("romaneios").insert({ loja_id }).select("*").single());

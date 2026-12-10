@@ -11,8 +11,8 @@ function desenhar() {
   if (!S.perfil) return telaLogin();
   const p = S.perfil.papel;
   $("app").className = "wrap" + (p === "loja" ? "" : " wide");
-  $("brand").innerHTML = `<span class="logo" role="img" aria-label="Cell Store"></span><span class="sep"></span><span style="min-width:0"><b>${esc(S.perfil.nome)}</b><small>${{ loja: "Pedidos de capinhas", fabrica: "Pedidos de todas as lojas", admin: "Fábrica · administrador", logistica: "Compra de capinhas lisas" }[p]}${api.modo === "demo" ? ` <span class="demo-tag">demo</span>` : ""}</small></span>`;
-  const novos = p === "logistica" ? S.compras.filter(c => !c.visto && c.status_pedido !== "cancelado").length : p !== "loja" ? S.pedidos.filter(x => !x.visto_fabrica && ABERTOS.includes(x.status)).length : 0;
+  $("brand").innerHTML = `<span class="logo" role="img" aria-label="Cell Store"></span><span class="sep"></span><span style="min-width:0"><b>${esc(S.perfil.nome)}</b><small>${{ loja: "Pedidos de capinhas", fabrica: "Pedidos de todas as lojas", admin: "Fábrica · administrador", logistica: "Retirada na fábrica e compras" }[p]}${api.modo === "demo" ? ` <span class="demo-tag">demo</span>` : ""}</small></span>`;
+  const novos = p === "logistica" ? S.compras.filter(c => !c.visto && c.status_pedido !== "cancelado").length + (S.retiradas || []).filter(r => r.status === "pronto").length : p !== "loja" ? S.pedidos.filter(x => !x.visto_fabrica && ABERTOS.includes(x.status)).length : 0;
   document.title = (novos ? `(${novos}) ` : "") + "Cell Store Pedidos";
   if (p === "loja") { if (tela !== "inicio") marcarTelaNoHistorico(); return telaLoja(); }
   if (p === "logistica") return telaLogistica();
@@ -27,7 +27,7 @@ async function recarregar(tudo) {
     S.lojas = b.lojas; S.precos = b.precos; S.modelos = b.modelos; S.temas = b.temas;
     if (p !== "logistica") { S.catalogo = new Map(); (await api.catalogo()).forEach(c => S.catalogo.set(normCod(c.codigo), c)); }
   }
-  if (p === "logistica") S.compras = await api.comprasLogistica();
+  if (p === "logistica") [S.compras, S.retiradas, S.romaneios] = await Promise.all([api.comprasLogistica(), api.retiradasLogistica(), api.romaneios()]);
   else { [S.pedidos, S.romaneios] = await Promise.all([api.pedidos(), api.romaneios()]); }
   if (eFabrica()) await recarregarConversas();
   avisarNovos();
@@ -57,6 +57,7 @@ async function aplicarMudancas(lista) {
   }
   if (p !== "logistica") S.pedidos.sort((a, b) => b.id - a.id);
   if (tabs.has("romaneios") && p !== "logistica") S.romaneios = await api.romaneios();
+  if (tabs.has("romaneios") && p === "logistica") [S.retiradas, S.romaneios] = await Promise.all([api.retiradasLogistica(), api.romaneios()]);
   if (eFabrica() && (tabs.has("wa_conversas") || tabs.has("wa_mensagens"))) await recarregarConversas();
   avisarNovos();
 }
@@ -69,7 +70,24 @@ function avisarNovos() {
     if (novos.length) { toast(novos.length > 1 ? `${novos.length} pedidos novos chegaram` : `Pedido novo: ${nro(novos[0])}`, 4000); bip(); }
   }
   idsConhecidos = new Set(ids);
+  // logística: capa que acabou de ficar pronta na saída da fábrica
+  if (p === "logistica") {
+    const prontos = (S.retiradas || []).filter(r => r.status === "pronto").map(r => r.pedido_id);
+    if (prontosConhecidos) {
+      const novas = prontos.filter(id => !prontosConhecidos.has(id));
+      if (novas.length) { toast(novas.length > 1 ? `${novas.length} capas prontas na saída da fábrica` : `Capa pronta na saída da fábrica: ${nro(novas[0])}`, 5000); bip(); }
+    }
+    prontosConhecidos = new Set(prontos);
+  }
 }
+let prontosConhecidos = null;
+// a logística não recebe aviso instantâneo dos pedidos (ela não lê a tabela): confere a cada minuto
+setInterval(async () => {
+  if (papel() !== "logistica" || document.hidden) return;
+  const antes = (S.retiradas || []).map(r => r.pedido_id + r.status).join();
+  try { [S.retiradas, S.romaneios] = await Promise.all([api.retiradasLogistica(), api.romaneios()]); } catch (e) { return; }
+  if (S.retiradas.map(r => r.pedido_id + r.status).join() !== antes) { avisarNovos(); if ($("modal").hidden) desenhar(); }
+}, 60000);
 function bip() { try { const c = new (window.AudioContext || window.webkitAudioContext)(), o = c.createOscillator(), g = c.createGain(); o.frequency.value = 880; g.gain.value = .08; o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + .18); } catch (e) { } }
 
 // nada pode deixar a tela parada em "Carregando…": cada etapa da abertura tem prazo
