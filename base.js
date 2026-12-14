@@ -124,6 +124,10 @@ const foraLista = p => p.produto !== "popsocket" && !!p.celular && !modeloValido
 const TAG_FORA = `<span class="tag warn">Modelo fora da lista · confirmar com a loja</span>`;
 const TAG_FORA_LOJA = `<span class="tag warn">Modelo fora da lista · a fábrica vai confirmar</span>`;
 // pagamento do pedido: pago na hora, cobrar tudo na retirada, ou sinal (a loja digita quanto o cliente deu)
+// remessas enviadas que a loja ainda não confirmou (dias desde que a logística gerou)
+const diasRemessa = r => Math.floor((Date.now() - new Date(r.criado_em)) / 864e5);
+const textoDias = n => n <= 0 ? "hoje" : n === 1 ? "ontem" : `há ${n} dias`;
+const remessasPendentes = (minDias = 0) => (S.romaneios || []).filter(r => !r.recebido_em && diasRemessa(r) >= minDias);
 const PAGTO = { pago: "Pago", retirada: "Cobrar na retirada", sinal: "Sinal" };
 const numBR = v => { const n = parseFloat(String(v ?? "").replace(/[^\d,.-]/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".")); return isFinite(n) ? Math.round(n * 100) / 100 : 0; };
 const aReceber = p => p.pagamento === "retirada" ? Number(p.valor_total) : p.pagamento === "sinal" ? Math.max(0, Number(p.valor_total) - Number(p.valor_sinal || 0)) : 0;

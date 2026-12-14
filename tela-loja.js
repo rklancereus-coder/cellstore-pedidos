@@ -81,7 +81,7 @@ function telaLoja() {
      <div class="atalho-col"><button type="button" class="atalho" id="atcat"><span class="fan" aria-hidden="true"><img src="estampas/mini/PET-001.webp?r=2" alt=""><img src="estampas/mini/FLO-001.webp?r=2" alt=""><img src="estampas/mini/LUX-002.webp?r=2" alt=""></span><b>Catálogo de estampas</b></button><button type="button" class="copiar-link" data-copiar-link="estampas">${ICON_COPIAR_LINK}Copiar link</button></div>
      <div class="atalho-col"><button type="button" class="atalho fones" id="atcel"><span class="fan" aria-hidden="true"><img src="aparelhos/fotos/redmi-note-15-1.webp" alt=""><img src="aparelhos/fotos/iphone-17-pro-1.webp" alt=""><img src="aparelhos/fotos/realme-14t-5g-1.webp" alt=""></span><b>Catálogo de celulares</b></button><button type="button" class="copiar-link" data-copiar-link="aparelhos">${ICON_COPIAR_LINK}Copiar link</button></div>
     </div>
-    ${chegando.map(r => { const n = S.pedidos.filter(p => p.romaneio_id === r.id).length; return `<div class="chegando"><b>Remessa ${nro(r.id)} a caminho: ${n} pedido${n > 1 ? "s" : ""}</b><span class="sub">Quando chegar, confira as capinhas e toque em recebi.</span><button class="btn primary" data-receber="${r.id}" style="padding:12px">Conferi e recebi</button></div>`; }).join("")}
+    ${chegando.map(r => { const ps = S.pedidos.filter(p => p.romaneio_id === r.id), n = ps.length, d = diasRemessa(r), atrasada = d >= 2; return `<div class="chegando${atrasada ? " atrasada" : ""}"><b>${atrasada ? `As capinhas já chegaram? Remessa ${nro(r.id)} · ${n} pedido${n > 1 ? "s" : ""}` : `Remessa ${nro(r.id)} a caminho: ${n} pedido${n > 1 ? "s" : ""}`}</b><span class="sub">Enviada ${textoDias(d)}. ${atrasada ? "Se as capinhas estão aí, confirme agora: só assim o pedido passa para <b>Chegou na loja</b> e você consegue avisar o cliente." : "Quando chegar, confira as capinhas e toque em recebi."}</span><span class="sub">${ps.slice(0, 4).map(p => `${nro(p.id)} ${esc(p.cliente) || PROD[p.produto]}`).join(" · ")}${ps.length > 4 ? ` · +${ps.length - 4}` : ""}</span><button class="btn primary" data-receber="${r.id}" style="padding:12px">Conferi e recebi</button></div>`; }).join("")}
     ${naLoja ? `<div class="card" style="border-color:var(--s-loja)"><b style="color:var(--s-loja)">${naLoja} pedido${naLoja > 1 ? "s" : ""} ${lojaEhOnline(S.perfil.loja_id) ? "já na loja de retirada" : "na loja"} esperando o cliente.</b><span class="sub">Use o botão “Avisar cliente” em cada pedido.</span></div>` : ""}
    </div>
    <h2>Seus pedidos</h2>
@@ -102,7 +102,7 @@ function telaLoja() {
     if (falta > 0) confirmar(`Cobrar ${brl(falta)} do cliente`, p.pagamento === "sinal" ? `O cliente deu ${brl(p.valor_sinal)} de sinal. Receba o restante antes de entregar.` : "Este pedido ficou para pagar na retirada. Receba antes de entregar.", "Recebi e entreguei", ok);
     else ok();
   });
-  $$("[data-receber]").forEach(b => b.onclick = () => acao(() => api.receberRomaneio(+b.dataset.receber), "Remessa recebida"));
+  $$("[data-receber]").forEach(b => b.onclick = () => acao(() => api.receberRomaneio(+b.dataset.receber), "Remessa recebida. Agora é só avisar os clientes."));
   carregarFotos($("app"));
 }
 function cardLoja(p) {

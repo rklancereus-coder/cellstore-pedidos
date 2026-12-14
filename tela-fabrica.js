@@ -83,7 +83,10 @@ function abaPedidos() {
     ["entregue", "Entregues no mês", T.filter(p => p.status === "entregue" && doMes(p)).length, "ao cliente"],
     ["cancelado", "Cancelados", c("cancelado"), ""], ["todos", "Todos", T.length, ""]];
   const selecao = ["pronto", "rota"].includes(filtroFab.status) && L.length;
-  return `<div class="kpis">${k.map(([s, n, v, d]) => `<button class="kpi ${filtroFab.status === s ? "sel" : ""}" data-st="${s}"><b>${v}</b><span>${n}</span>${d ? `<small class="kpi-d${s === "pronto" && parados ? " alerta" : ""}">${d}</small>` : ""}</button>`).join("")}</div>
+  const pend = remessasPendentes(2).sort((a, b) => a.criado_em.localeCompare(b.criado_em));
+  const faixa = pend.length ? `<div class="aviso noprint" style="margin-bottom:14px"><b>${pend.length} remessa${pend.length > 1 ? "s" : ""} sem confirmação da loja há 2 dias ou mais.</b> O pedido fica "a caminho" e o cliente não é avisado.
+    ${pend.map(r => { const n = S.pedidos.filter(p => p.romaneio_id === r.id).length; return `<div class="linha" style="margin-top:8px"><span class="grow"><b>${esc(nomeLoja(r.loja_id))}</b> · ${nro(r.id)} · ${n} pedido${n > 1 ? "s" : ""} · enviada ${textoDias(diasRemessa(r))}</span>${zapLoja(r.loja_id, r) ? `<a class="soft mini" href="${zapLoja(r.loja_id, r)}" target="_blank" rel="noopener">Cobrar no WhatsApp</a>` : ""}<button class="soft mini" data-forcar="${r.id}">Já chegou · confirmar</button></div>`; }).join("")}</div>` : "";
+  return faixa + `<div class="kpis">${k.map(([s, n, v, d]) => `<button class="kpi ${filtroFab.status === s ? "sel" : ""}" data-st="${s}"><b>${v}</b><span>${n}</span>${d ? `<small class="kpi-d${s === "pronto" && parados ? " alerta" : ""}">${d}</small>` : ""}</button>`).join("")}</div>
    ${selecao ? `<div class="bar"><label class="toggle" style="padding:8px 10px;font-size:13px"><input type="checkbox" id="selTodos"> Marcar todos</label><span class="sub" style="flex:1">Pedido que já foi entregue ao cliente sem passar pelas etapas? Marque e finalize de uma vez.</span><button class="soft mini" id="entregarSel">Marcar como entregues ao cliente</button></div>` : ""}
    <div class="bar"><select id="floja" aria-label="Filtrar por loja"><option value="todas">Todas as lojas</option>${S.lojas.map(l => `<option value="${l.id}" ${filtroFab.loja === l.id ? "selected" : ""}>${esc(l.nome)}</option>`).join("")}</select>
    <div class="busca">${ICON.lupa}<input id="fbusca" type="search" placeholder="Buscar cliente, código, modelo ou nº" value="${esc(filtroFab.busca)}"></div></div>
@@ -204,6 +207,11 @@ function abaFechamento() {
   <tfoot><tr><td>Total</td><td>${t("foto")}</td><td>${t("nome")}</td><td>${t("cat")}</td><td>${t("pop")}</td><td>${t("un")}</td><td>${brl(t("rs"))}</td></tr></tfoot></table></div>`;
 }
 
+// link do WhatsApp da loja para cobrar a confirmação (só se a loja tiver o número cadastrado)
+function zapLoja(lojaId, r) {
+  const l = S.lojas.find(x => x.id === lojaId);
+  return l && l.whatsapp ? waLink(l.whatsapp, `Oi, ${l.nome}! A remessa ${nro(r.id)} foi enviada ${textoDias(diasRemessa(r))}. Se as capinhas já chegaram, abre o Portal e toca em "Conferi e recebi" para os clientes serem avisados. Obrigado!`) : "";
+}
 function ligarFabrica() {
   $$("[data-st]").forEach(b => b.onclick = () => { filtroFab.status = b.dataset.st; desenhar(); });
   if ($("floja")) $("floja").onchange = e => { filtroFab.loja = e.target.value; desenhar(); };
@@ -221,6 +229,7 @@ function ligarFabrica() {
     if (!ids.length) return toast("Marque os pedidos que já foram entregues.");
     confirmar(`Marcar ${ids.length} pedido${ids.length > 1 ? "s" : ""} como entregue${ids.length > 1 ? "s" : ""}?`, "Use para pedidos que já chegaram no cliente sem passar pela remessa. Eles saem das listas e entram em Entregues.", "Marcar como entregues", () => acao(() => api.mudarStatus(ids, "entregue"), `${ids.length} pedido${ids.length > 1 ? "s" : ""} entregue${ids.length > 1 ? "s" : ""}`));
   };
+  $$("[data-forcar]").forEach(b => b.onclick = () => { const r = S.romaneios.find(x => x.id === +b.dataset.forcar); confirmar(`Confirmar que a ${esc(nomeLoja(r.loja_id))} recebeu a remessa ${nro(r.id)}?`, "Os pedidos passam para “Chegou na loja” e a loja já pode avisar os clientes. Use só se você sabe que as capinhas chegaram.", "Confirmar recebimento", () => acao(() => api.receberRomaneio(r.id), "Remessa confirmada")); });
   $$("[data-visto]").forEach(b => b.onclick = () => acao(() => api.vistoFabrica(+b.dataset.visto)));
   $$("[data-ir]").forEach(b => b.onclick = () => irAba(b.dataset.ir));
   $$("[data-estudio]").forEach(b => b.onclick = ev => { ev.preventDefault(); window.open(URL_ESTUDIO + (b.dataset.estudio ? "#pedido=" + b.dataset.estudio : ""), "estudio-cs"); });

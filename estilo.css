@@ -108,6 +108,7 @@ button:disabled{opacity:.55;cursor:default}
 .wpp small{display:block;font-size:12px;font-weight:600;color:var(--muted)}
 .chegando{border:2px solid var(--s-env);background:var(--surface);border-radius:var(--r-l);padding:14px 16px;display:grid;gap:8px}
 .chegando b{color:var(--s-env)}
+.chegando.atrasada{border-color:var(--warn);background:var(--warn-soft)}.chegando.atrasada b{color:var(--warn)}
 .tabs{display:flex;gap:6px;background:var(--sunk);border-radius:var(--r-m);padding:4px;margin:18px 0 14px;overflow-x:auto}
 .tabs button{flex:1;padding:10px 12px;background:none;color:var(--muted);font-weight:700;border-radius:var(--r-s);font-size:15px;white-space:nowrap}
 .tabs button.on{background:var(--surface);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.08)}
