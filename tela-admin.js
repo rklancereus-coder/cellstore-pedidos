@@ -52,9 +52,30 @@ function secPrecos() {
   return `<section class="admin-sec"><h2>Tabela de preços</h2><p class="lead" style="margin:0">Vale para os pedidos novos. Pedidos já feitos mantêm o preço do dia em que foram feitos.</p>
    ${P.map(([k, n]) => `<div class="linha"><span class="grow"><b>${n}</b></span><span>R$</span><input type="number" min="0" step="0.5" value="${S.precos[k] ?? 0}" data-preco="${k}" style="width:110px" aria-label="Preço ${n}"><button class="soft mini" data-psalvar="${k}">Salvar</button></div>`).join("")}</section>`;
 }
+// modelos digitados nos pedidos que não estão na lista (agrupa grafias iguais), do mais pedido para o menos
+function modelosForaDaLista() {
+  const G = {};
+  S.pedidos.filter(p => p.status !== "cancelado" && foraLista(p)).forEach(p => {
+    const k = semAcento(p.celular).replace(/\s+/g, " ").trim(), g = (G[k] ||= { grafias: {}, ids: [], qtd: 0 });
+    g.grafias[p.celular.trim()] = (g.grafias[p.celular.trim()] || 0) + 1; g.ids.push(p.id); g.qtd += p.qtd;
+  });
+  return Object.entries(G).map(([k, g]) => ({ k, nome: Object.entries(g.grafias).sort((a, b) => b[1] - a[1])[0][0], ids: g.ids, qtd: g.qtd })).sort((a, b) => b.ids.length - a.ids.length || a.nome.localeCompare(b.nome, "pt-BR"));
+}
+const marcaDoNome = n => { const x = semAcento(n); return /iphone|ipad/.test(x) ? "Apple" : /galaxy|samsung/.test(x) ? "Samsung" : /moto|edge/.test(x) ? "Motorola" : /redmi|poco|xiaomi|mi /.test(x) ? "Xiaomi" : /realme/.test(x) ? "Realme" : /infinix/.test(x) ? "Infinix" : /tecno/.test(x) ? "Tecno" : /\blg\b/.test(x) ? "LG" : /asus|zenfone|rog/.test(x) ? "Asus" : ""; };
+const titulo = n => n.trim().replace(/\s+/g, " ").replace(/\b([a-zà-ú])/g, (m, c, i, t) => /^(iphone)/i.test(t.slice(i)) ? "i" : c.toUpperCase());
+function secForaDaLista() {
+  const F = modelosForaDaLista();
+  if (!F.length) return `<section class="admin-sec"><div class="card"><b style="color:var(--ok)">Nenhum pedido com modelo fora da lista.</b></div></section>`;
+  return `<section class="admin-sec"><h2>Pedidos com modelo fora da lista (${F.length})</h2>
+   <p class="lead" style="margin:0">Modelos que as lojas digitaram porque não estavam na lista. Ao adicionar, o aviso de “fora da lista” some dos pedidos e as lojas passam a escolher o modelo pronto. Se for só erro de digitação, não adicione: corrija o pedido.</p>
+   ${F.map((f, i) => `<div class="linha"><span class="grow"><b>${esc(f.nome)}</b><br><span class="sub">${f.ids.length} pedido${f.ids.length > 1 ? "s" : ""} (${f.qtd} un.) · ${f.ids.slice(0, 5).map(nro).join(", ")}${f.ids.length > 5 ? "…" : ""}</span></span>
+     <input value="${esc(titulo(f.nome))}" data-fnome="${i}" aria-label="Nome na lista" style="width:190px">
+     <input value="${esc(marcaDoNome(f.nome))}" data-fmarca="${i}" placeholder="Marca" aria-label="Marca" style="width:120px">
+     <button class="primary mini" data-fadd="${i}">Adicionar à lista</button></div>`).join("")}</section>`;
+}
 function secModelos() {
   const M = S.modelos.slice().sort((a, b) => a.marca.localeCompare(b.marca) || a.nome.localeCompare(b.nome, "pt-BR", { numeric: true }));
-  return `<section class="admin-sec"><h2>Modelos de celular (${M.filter(m => m.ativo).length} ativos)</h2><p class="lead" style="margin:0">As lojas só conseguem escolher modelos desta lista. Desative o que a fábrica não atende mais.</p>
+  return secForaDaLista() + `<section class="admin-sec"><h2>Modelos de celular (${M.filter(m => m.ativo).length} ativos)</h2><p class="lead" style="margin:0">As lojas só conseguem escolher modelos desta lista. Desative o que a fábrica não atende mais.</p>
    <form class="linha" id="fmodelo"><div class="grow"><input id="mnome" placeholder="Novo modelo (ex.: Galaxy A26)"></div><input id="mmarca" placeholder="Marca" style="width:130px"><button class="primary mini" type="submit">Adicionar</button></form>
    ${M.map(m => `<div class="linha"><span class="grow"><b>${esc(m.nome)}</b> <span class="sub">${esc(m.marca)}</span></span>${m.ativo ? "" : `<span class="tag urg">Fora da lista</span>`}<button class="link" data-mativo="${m.id}" data-v="${m.ativo ? 0 : 1}">${m.ativo ? "Tirar da lista" : "Voltar para a lista"}</button></div>`).join("")}</section>`;
 }
@@ -111,6 +132,12 @@ function ligarAdmin() {
   $$("[data-lativa]").forEach(b => b.onclick = () => { const l = S.lojas.find(x => x.id === b.dataset.lativa); tenta(() => api.salvarLoja({ ...l, ativa: b.dataset.v === "1" }), b.dataset.v === "1" ? "Loja reativada." : "Loja desativada."); });
   const fl = $("fnovaloja"); if (fl) fl.onsubmit = e => { e.preventDefault(); const n = $("novaloja").value.trim(); if (!n) return toast("Digite o nome da loja."); tenta(() => api.salvarLoja({ nome: n }), "Loja adicionada."); };
   $$("[data-psalvar]").forEach(b => b.onclick = () => { const k = b.dataset.psalvar, v = $$(`[data-preco="${k}"]`)[0].value; if (v === "" || +v < 0) return toast("Digite um valor válido."); tenta(() => api.salvarPreco(k, v), "Preço salvo. Vale para os próximos pedidos."); });
+  $$("[data-fadd]").forEach(b => b.onclick = () => {
+    const i = +b.dataset.fadd, nome = $$(`[data-fnome="${i}"]`)[0].value.trim(), marca = $$(`[data-fmarca="${i}"]`)[0].value.trim();
+    if (!nome) return toast("Digite o nome do modelo.");
+    if (!marca) return toast("Digite a marca (ex.: Samsung).");
+    tenta(() => api.salvarModelo({ nome, marca }), `${nome} entrou na lista. Os pedidos com esse modelo já saíram de “fora da lista”.`);
+  });
   const fm = $("fmodelo"); if (fm) fm.onsubmit = e => { e.preventDefault(); const n = $("mnome").value.trim(); if (!n) return toast("Digite o nome do modelo."); tenta(() => api.salvarModelo({ nome: n, marca: $("mmarca").value.trim() }), "Modelo adicionado."); };
   $$("[data-mativo]").forEach(b => b.onclick = () => { const m = S.modelos.find(x => x.id === +b.dataset.mativo); tenta(() => api.salvarModelo({ ...m, ativo: b.dataset.v === "1" })); });
   $$("[data-tsalvar]").forEach(b => b.onclick = () => { const t = S.temas.find(x => x.pasta_id === b.dataset.tsalvar); const p = $$(`[data-tpref="${t.pasta_id}"]`)[0].value.toUpperCase().replace(/[^A-Z]/g, ""); if (p.length !== 3) return toast("Use 3 letras."); if (S.temas.some(x => x.prefixo === p && x.pasta_id !== t.pasta_id)) return toast("Outro tema já usa esse prefixo."); const nome = $$(`[data-tnome="${t.pasta_id}"]`)[0].value.trim(); tenta(() => api.salvarTema({ ...t, prefixo: p, nome_exibicao: nome }), "Coleção salva."); });
