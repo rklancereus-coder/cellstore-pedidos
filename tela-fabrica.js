@@ -83,7 +83,7 @@ function abaPedidos() {
     ["entregue", "Entregues no mês", T.filter(p => p.status === "entregue" && doMes(p)).length, "ao cliente"],
     ["cancelado", "Cancelados", c("cancelado"), ""], ["todos", "Todos", T.length, ""]];
   const selecao = ["pronto", "rota"].includes(filtroFab.status) && L.length;
-  const pend = remessasPendentes(2).sort((a, b) => a.criado_em.localeCompare(b.criado_em));
+  const pend = papel() !== "admin" ? [] : remessasPendentes(2).sort((a, b) => a.criado_em.localeCompare(b.criado_em));
   const faixa = pend.length ? `<div class="aviso noprint" style="margin-bottom:14px"><b>${pend.length} remessa${pend.length > 1 ? "s" : ""} sem confirmação da loja há 2 dias ou mais.</b> O pedido fica "a caminho" e o cliente não é avisado.
     ${pend.map(r => { const n = S.pedidos.filter(p => p.romaneio_id === r.id).length; return `<div class="linha" style="margin-top:8px"><span class="grow"><b>${esc(nomeLoja(r.loja_id))}</b> · ${nro(r.id)} · ${n} pedido${n > 1 ? "s" : ""} · enviada ${textoDias(diasRemessa(r))}</span>${zapLoja(r.loja_id, r) ? `<a class="soft mini" href="${zapLoja(r.loja_id, r)}" target="_blank" rel="noopener">Cobrar no WhatsApp</a>` : ""}<button class="soft mini" data-forcar="${r.id}">Já chegou · confirmar</button></div>`; }).join("")}</div>` : "";
   return faixa + `<div class="kpis">${k.map(([s, n, v, d]) => `<button class="kpi ${filtroFab.status === s ? "sel" : ""}" data-st="${s}"><b>${v}</b><span>${n}</span>${d ? `<small class="kpi-d${s === "pronto" && parados ? " alerta" : ""}">${d}</small>` : ""}</button>`).join("")}</div>
