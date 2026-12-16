@@ -1,5 +1,5 @@
 /* ---------- FÁBRICA (e administrador) ---------- */
-let abaFab = "pedidos", filtroFab = { status: "afazer", loja: "todas", busca: "" }, mesSel = hoje().slice(0, 7);
+let abaFab = "pedidos", filtroFab = { status: "aprovadas", loja: "todas", busca: "" }, mesSel = hoje().slice(0, 7);
 // Estúdio CS Case (app da fábrica para montar mockups): abre sempre na mesma aba do navegador
 const URL_ESTUDIO = location.hostname.endsWith("github.io") ? "/cellstore-mockup/" : "https://rklancereus-coder.github.io/cellstore-mockup/";
 const ABAS_FAB = [["pedidos", "Pedidos"], ["conversas", "Conversas"], ["producao", "Produção do dia"], ["envios", "Envios"], ["numeros", "Números"], ["fechamento", "Fechamento"]];
@@ -61,23 +61,32 @@ async function carregarPrevias(raiz) {
 /* ---- Pedidos ---- */
 // os quadrinhos mostram com quem o pedido está agora
 const ETAPAS_FAB = {
-  afazer: ["recebido", "producao"],     // a fábrica ainda precisa fazer
+  aprovacao: ["recebido"],              // falta montar a prévia ou o cliente aprovar
+  aprovadas: ["producao"],              // prévia aprovada: é só produzir
   pronto: ["pronto"],                   // na saída da fábrica, esperando a logística retirar
   rota: ["enviado", "na_loja"],         // com a logística ou já na loja, esperando o cliente
   entregue: ["entregue"], cancelado: ["cancelado"]
 };
+// prévia aprovada (no Estúdio o pedido já passa para "Em produção") ou produção começada pela fábrica
+const aprovada = p => p.status === "producao" || (p.status === "recebido" && !!p.previa_aprovada_em);
+const naEtapa = (p, k) => k === "aprovadas" ? aprovada(p) : k === "aprovacao" ? p.status === "recebido" && !aprovada(p) : (ETAPAS_FAB[k] || [k]).includes(p.status);
 const diasParado = p => p.status === "pronto" && p.pronto_em ? Math.floor((Date.now() - new Date(p.pronto_em)) / 864e5) : 0;
 function abaPedidos() {
-  const T = S.pedidos, c = s => T.filter(p => p.status === s).length, em = k => T.filter(p => ETAPAS_FAB[k].includes(p.status));
+  const T = S.pedidos, c = s => T.filter(p => p.status === s).length, em = k => T.filter(p => naEtapa(p, k));
   const q = semAcento(filtroFab.busca).trim(), qn = soNumeros(filtroFab.busca);
   let L = T.filter(p => filtroFab.loja === "todas" || p.loja_id === filtroFab.loja);
   const mesAtual = hoje().slice(0, 7), doMes = p => (p.entregue_em || p.data_pedido || "").slice(0, 7) === mesAtual;
-  L = filtroFab.status === "todos" ? L : L.filter(p => (ETAPAS_FAB[filtroFab.status] || [filtroFab.status]).includes(p.status) && (filtroFab.status !== "entregue" || doMes(p)));
+  L = filtroFab.status === "todos" ? L : L.filter(p => naEtapa(p, filtroFab.status) && (filtroFab.status !== "entregue" || doMes(p)));
   if (q) L = L.filter(p => semAcento(`${p.cliente} ${p.vendedor} ${p.codigo || ""} ${p.celular} ${p.texto_nome || ""}`).includes(q) || (qn && (String(p.id) === qn || soNumeros(p.whats).includes(qn))));
-  L.sort((a, b) => (a.visto_fabrica - b.visto_fabrica) || (b.urgente - a.urgente) || a.entrega.localeCompare(b.entrega) || a.id - b.id);
+  // nas duas filas da fábrica manda a data de entrega (a mais próxima no topo)
+  const fila = ["aprovacao", "aprovadas"].includes(filtroFab.status);
+  L.sort((a, b) => fila ? a.entrega.localeCompare(b.entrega) || (b.urgente - a.urgente) || a.id - b.id
+    : (a.visto_fabrica - b.visto_fabrica) || (b.urgente - a.urgente) || a.entrega.localeCompare(b.entrega) || a.id - b.id);
+  const atrasadas = em("aprovadas").filter(p => p.entrega < hoje()).length;
   const parados = em("pronto").filter(p => diasParado(p) >= 3).length;
   const k = [
-    ["afazer", "A fazer · fábrica", em("afazer").length, `${c("recebido")} novo${c("recebido") === 1 ? "" : "s"} · ${c("producao")} em produção`],
+    ["aprovacao", "Aguardando aprovação", em("aprovacao").length, `${em("aprovacao").filter(p => !p.previa_enviada_em).length} sem prévia · ${em("aprovacao").filter(p => p.previa_enviada_em).length} com o cliente`],
+    ["aprovadas", "Aprovadas · produzir", em("aprovadas").length, atrasadas ? `${atrasadas} atrasada${atrasadas > 1 ? "s" : ""}` : "em ordem de entrega"],
     ["pronto", "Prontos na saída", em("pronto").length, parados ? `${parados} parado${parados > 1 ? "s" : ""} há 3+ dias` : "logística retira"],
     ["rota", "Logística / loja", em("rota").length, `${c("enviado")} a caminho · ${c("na_loja")} na loja`],
     ["entregue", "Entregues no mês", T.filter(p => p.status === "entregue" && doMes(p)).length, "ao cliente"],
@@ -86,12 +95,12 @@ function abaPedidos() {
   const pend = papel() !== "admin" ? [] : remessasPendentes(2).sort((a, b) => a.criado_em.localeCompare(b.criado_em));
   const faixa = pend.length ? `<div class="aviso noprint" style="margin-bottom:14px"><b>${pend.length} remessa${pend.length > 1 ? "s" : ""} sem confirmação da loja há 2 dias ou mais.</b> O pedido fica "a caminho" e o cliente não é avisado.
     ${pend.map(r => { const n = S.pedidos.filter(p => p.romaneio_id === r.id).length; return `<div class="linha" style="margin-top:8px"><span class="grow"><b>${esc(nomeLoja(r.loja_id))}</b> · ${nro(r.id)} · ${n} pedido${n > 1 ? "s" : ""} · enviada ${textoDias(diasRemessa(r))}</span>${zapLoja(r.loja_id, r) ? `<a class="soft mini" href="${zapLoja(r.loja_id, r)}" target="_blank" rel="noopener">Cobrar no WhatsApp</a>` : ""}<button class="soft mini" data-forcar="${r.id}">Já chegou · confirmar</button></div>`; }).join("")}</div>` : "";
-  return faixa + `<div class="kpis">${k.map(([s, n, v, d]) => `<button class="kpi ${filtroFab.status === s ? "sel" : ""}" data-st="${s}"><b>${v}</b><span>${n}</span>${d ? `<small class="kpi-d${s === "pronto" && parados ? " alerta" : ""}">${d}</small>` : ""}</button>`).join("")}</div>
+  return faixa + `<div class="kpis sete">${k.map(([s, n, v, d]) => `<button class="kpi ${filtroFab.status === s ? "sel" : ""}" data-st="${s}"><b>${v}</b><span>${n}</span>${d ? `<small class="kpi-d${(s === "pronto" && parados) || (s === "aprovadas" && atrasadas) ? " alerta" : ""}">${d}</small>` : ""}</button>`).join("")}</div>
    ${selecao ? `<div class="bar"><label class="toggle" style="padding:8px 10px;font-size:13px"><input type="checkbox" id="selTodos"> Marcar todos</label><span class="sub" style="flex:1">Pedido que já foi entregue ao cliente sem passar pelas etapas? Marque e finalize de uma vez.</span><button class="soft mini" id="entregarSel">Marcar como entregues ao cliente</button></div>` : ""}
    <div class="bar"><select id="floja" aria-label="Filtrar por loja"><option value="todas">Todas as lojas</option>${S.lojas.map(l => `<option value="${l.id}" ${filtroFab.loja === l.id ? "selected" : ""}>${esc(l.nome)}</option>`).join("")}</select>
    <div class="busca">${ICON.lupa}<input id="fbusca" type="search" placeholder="Buscar cliente, código, modelo ou nº" value="${esc(filtroFab.busca)}"></div></div>
    ${filtroFab.status === "cancelado" && L.length ? `<div class="bar"><span class="sub" style="flex:1">Cancelados não entram nos números nem no fechamento. Excluir apaga de vez, com a foto.</span><button class="soft mini" id="exclTodos" style="color:var(--urg)">Excluir ${L.length > 1 ? `os ${L.length} cancelados` : "o cancelado"}</button></div>` : ""}
-   <div class="list">${L.length ? L.slice(0, 300).map(cardFab).join("") : `<div class="empty">${filtroFab.status === "afazer" ? "Nada para a fábrica fazer agora. Quando uma loja enviar, o pedido aparece aqui com o selo <b>Novo</b>." : "Nenhum pedido aqui."}</div>`}</div>`;
+   <div class="list">${L.length ? L.slice(0, 300).map(cardFab).join("") : `<div class="empty">${filtroFab.status === "aprovacao" ? "Nenhum pedido esperando aprovação. Quando uma loja enviar, ele aparece aqui com o selo <b>Novo</b>." : filtroFab.status === "aprovadas" ? "Nenhuma capa aprovada para produzir agora." : "Nenhum pedido aqui."}</div>`}</div>`;
 }
 function cardFab(p) {
   const [nome, cor] = ST[p.status];
