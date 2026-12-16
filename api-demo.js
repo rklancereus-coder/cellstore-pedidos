@@ -146,6 +146,14 @@ function criarApiDemo() {
       ps.forEach(p => { p.status = "enviado"; p.romaneio_id = r.id; marcaEtapa(p, "enviado"); });
       avisar(); return r;
     },
+    async entregarRemessa(id) {
+      exigir("logistica", "fabrica", "admin");
+      const r = db.romaneios.find(x => x.id === id);
+      if (!r || r.recebido_em) throw new Error("Esta remessa já foi confirmada.");
+      r.recebido_em = agora();
+      db.pedidos.filter(p => p.romaneio_id === id && p.status === "enviado").forEach(p => { p.status = "na_loja"; marcaEtapa(p, "na_loja"); });
+      avisar();
+    },
     async romaneios() { const u = exigir("loja", "fabrica", "admin", "logistica"); return db.romaneios.filter(r => u.papel !== "loja" || r.loja_id === u.loja_id); },
     async criarRomaneio(loja_id, ids) {
       exigir("fabrica", "admin");

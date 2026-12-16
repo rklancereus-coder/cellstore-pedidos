@@ -69,7 +69,7 @@ function abaRetirar(prontas) {
      <button class="btn primary" data-remessa="${id}" style="padding:12px">Retirei · gerar remessa para ${esc(g.nome)}</button></section>`).join("")
     : `<div class="empty">Nenhuma capa esperando na saída da fábrica. Quando a fábrica marcar uma capa como <b>pronta</b>, ela aparece aqui${CONFIG.vapidPublica ? " e o celular avisa (ative os avisos acima)" : ""}.</div>`}
    <h2 style="margin-top:28px">Remessas geradas</h2>
-   <div class="list" style="margin-top:12px">${roms.length ? roms.map(rm => { const ps = (S.retiradas || []).filter(r => r.romaneio_id === rm.id); return `<div class="linha"><b>${nro(rm.id)}</b><span class="grow">${esc(nomeLoja(rm.loja_id))} · ${ps.length ? `${ps.length} capa${ps.length === 1 ? "" : "s"} · ` : ""}${fmtDH(rm.criado_em)}</span>${rm.recebido_em ? `<span class="tag" style="background:var(--ok-soft);color:var(--ok)">Loja recebeu ${fmtDH(rm.recebido_em)}</span>` : `<span class="tag ${diasRemessa(rm) >= 2 ? "urg" : "warn"}">Aguardando a loja confirmar · ${textoDias(diasRemessa(rm))}</span>`}${ps.length ? `<button class="soft mini" data-verrem="${rm.id}">Ver / imprimir</button>` : ""}</div>`; }).join("") : `<div class="empty">Nenhuma remessa ainda.</div>`}</div>`;
+   <div class="list" style="margin-top:12px">${roms.length ? roms.map(rm => { const ps = (S.retiradas || []).filter(r => r.romaneio_id === rm.id); return `<div class="linha"><b>${nro(rm.id)}</b><span class="grow">${esc(nomeLoja(rm.loja_id))} · ${ps.length ? `${ps.length} capa${ps.length === 1 ? "" : "s"} · ` : ""}${fmtDH(rm.criado_em)}</span>${rm.recebido_em ? `<span class="tag" style="background:var(--ok-soft);color:var(--ok)">Na loja ${fmtDH(rm.recebido_em)}</span>` : `<span class="tag ${diasRemessa(rm) >= 2 ? "urg" : "warn"}">A caminho · ${textoDias(diasRemessa(rm))}</span><button class="btn primary mini" data-entreguei="${rm.id}">Entreguei na loja</button>`}${ps.length ? `<button class="soft mini" data-verrem="${rm.id}">Ver / imprimir</button>` : ""}</div>`; }).join("") : `<div class="empty">Nenhuma remessa ainda.</div>`}</div>`;
 }
 function verRemessaLog(id) {
   const rm = (S.romaneios || []).find(x => x.id === id), ps = (S.retiradas || []).filter(r => r.romaneio_id === id);
@@ -88,6 +88,13 @@ function ligarRetirar() {
       [S.retiradas, S.romaneios] = await Promise.all([api.retiradasLogistica(), api.romaneios()]);
       setTimeout(() => verRemessaLog(r.id), 80);
     }, `Remessa gerada: ${ids.length} capa${ids.length > 1 ? "s" : ""} a caminho da ${nomeL}`));
+  });
+  $$("[data-entreguei]").forEach(b => b.onclick = () => {
+    const rm = S.romaneios.find(x => x.id === +b.dataset.entreguei), nomeL = nomeLoja(rm.loja_id);
+    confirmar(`Entregou a remessa ${nro(rm.id)} na ${esc(nomeL)}?`, "Os pedidos desta remessa passam para \"na loja\". Confirme só depois de entregar.", "Sim, entreguei", () => acao(async () => {
+      await api.entregarRemessa(rm.id);
+      [S.retiradas, S.romaneios] = await Promise.all([api.retiradasLogistica(), api.romaneios()]);
+    }, `Entrega registrada na ${nomeL}`));
   });
   $$("[data-verrem]").forEach(b => b.onclick = () => verRemessaLog(+b.dataset.verrem));
 }
