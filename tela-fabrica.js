@@ -102,6 +102,15 @@ function abaPedidos() {
    ${filtroFab.status === "cancelado" && L.length ? `<div class="bar"><span class="sub" style="flex:1">Cancelados não entram nos números nem no fechamento. Excluir apaga de vez, com a foto.</span><button class="soft mini" id="exclTodos" style="color:var(--urg)">Excluir ${L.length > 1 ? `os ${L.length} cancelados` : "o cancelado"}</button></div>` : ""}
    <div class="list">${L.length ? L.slice(0, 300).map(cardFab).join("") : `<div class="empty">${filtroFab.status === "aprovacao" ? "Nenhum pedido esperando aprovação. Quando uma loja enviar, ele aparece aqui com o selo <b>Novo</b>." : filtroFab.status === "aprovadas" ? "Nenhuma capa aprovada para produzir agora." : "Nenhum pedido aqui."}</div>`}</div>`;
 }
+// data de entrega em destaque, abaixo do valor: vermelho atrasado, amarelo hoje/amanhã
+function blocoEntrega(p) {
+  const d = new Date(p.entrega + "T12:00:00"), falta = Math.round((d - new Date(hoje() + "T12:00:00")) / 864e5);
+  const aberto = ["recebido", "producao", "pronto"].includes(p.status);
+  const tom = !aberto ? "" : falta < 0 ? "atras" : falta <= 1 ? "perto" : "";
+  const quando = !aberto ? "" : falta < -1 ? `atrasado ${-falta} dias` : falta === -1 ? "era ontem" : falta === 0 ? "é hoje" : falta === 1 ? "é amanhã" : `faltam ${falta} dias`;
+  const sem = d.toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "");
+  return `<div class="data-ent ${tom}"><small>Entrega ${sem}</small><b>${d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}</b>${quando ? `<span>${quando}</span>` : ""}</div>`;
+}
 function cardFab(p) {
   const [nome, cor] = ST[p.status];
   const atraso = ["recebido", "producao", "pronto"].includes(p.status) && p.entrega < hoje();
@@ -109,14 +118,14 @@ function cardFab(p) {
   if (p.pers === "nome") det = `Nome “<b>${esc(p.texto_nome)}</b>” · modelo <b>${esc(p.codigo)}</b>`;
   if (p.pers === "catalogo") det = `Estampa <b>${esc(p.codigo)}</b>`;
   if (p.pers === "foto") det = p.foto_path ? (p.foto_alerta ? `Foto anexada <span class="tag warn">pode sair pixelada</span>` : "Foto anexada") : `<span class="tag urg">Aguardando foto no WhatsApp</span>`;
-  return `<article class="card ${p.urgente && ABERTOS.includes(p.status) ? "urg" : ""}">
+  return `<article class="card tem-data ${p.urgente && ABERTOS.includes(p.status) ? "urg" : ""}">${blocoEntrega(p)}
    <div class="hd">${["pronto", "rota"].includes(filtroFab.status) && abaFab === "pedidos" ? `<input type="checkbox" data-fsel="${p.id}" aria-label="Selecionar ${nro(p.id)}" style="width:20px;height:20px;accent-color:var(--accent)">` : ""}<b>${esc(rotuloLoja(p))}</b><span class="num">${nro(p.id)}</span>${diasParado(p) >= 3 ? `<span class="tag urg">Parado na saída há ${diasParado(p)} dias</span>` : ""}${!p.visto_fabrica && ABERTOS.includes(p.status) ? `<span class="tag new">${p.editado ? "Editado" : "Novo"}</span>` : p.editado && p.status === "recebido" ? `<span class="tag">Editado</span>` : ""}${p.urgente ? `<span class="tag urg">Urgente</span>` : ""}${atraso ? `<span class="tag urg">Atrasado</span>` : ""}${p.previa_aprovada_em ? `<span class="tag" style="background:var(--ok-soft);color:var(--ok)">Prévia aprovada</span>` : p.previa_enviada_em ? `<span class="tag warn">Prévia enviada</span>` : ""}${p.exemplo ? `<span class="tag">exemplo</span>` : ""}<span class="right">${brl(p.valor_total)}</span></div>
    <div class="row-media">${miniaturaFab(p)}<div>
     <div class="what">${p.qtd > 1 ? p.qtd + "× " : ""}${PROD[p.produto]}${p.produto !== "popsocket" ? " · " + esc(p.celular) : ""}</div>
     ${foraLista(p) ? `<div class="sub">${TAG_FORA}</div>` : ""}
     <div class="sub">${PERS[p.pers]} · ${det}</div>
     ${p.obs ? `<div class="sub">Obs.: ${esc(p.obs)}</div>` : ""}
-    <div class="sub">Entrega <b>${fmtD(p.entrega)}</b> · Vendedor <b>${esc(p.vendedor)}</b> · Cliente <b>${esc(p.cliente) || "—"}</b>${tagPagto(p) ? " " + tagPagto(p) : ""}</div>
+    <div class="sub">Vendedor <b>${esc(p.vendedor)}</b> · Cliente <b>${esc(p.cliente) || "—"}</b>${tagPagto(p) ? " " + tagPagto(p) : ""}</div>
     ${linhaLisa(p)}</div></div>
    <div class="acts"><span class="stline" style="margin-right:auto;--c:var(${cor})">${nome}</span>
     ${PROX[p.status] ? `<button class="primary" data-av="${p.id}">${PROX[p.status]} →</button>` : ""}

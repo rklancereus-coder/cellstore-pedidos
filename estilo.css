@@ -679,3 +679,12 @@ a.cat-entrada{text-decoration:none}
 
 /* miniatura do mockup aprovado (Estúdio CS Case): capinha inteira, sem cortar */
 .thumb.mockup{object-fit:contain;background:transparent;box-shadow:none}
+
+.card.tem-data{position:relative}
+.card.tem-data .row-media{padding-right:96px}
+.data-ent{position:absolute;right:14px;top:58px;text-align:right;line-height:1.2;border:1px solid var(--line);border-radius:9px;padding:4px 9px;background:var(--sunk)}
+.data-ent small{display:none}
+.data-ent b{display:block;font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}
+.data-ent span{display:block;font-size:10.5px;font-weight:700;color:var(--muted)}
+.data-ent.perto{border-color:var(--warn);background:var(--warn-soft)}.data-ent.perto b,.data-ent.perto span{color:var(--warn)}
+.data-ent.atras{border-color:var(--urg);background:var(--urg-soft)}.data-ent.atras b,.data-ent.atras span{color:var(--urg)}
