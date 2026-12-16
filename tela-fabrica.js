@@ -131,13 +131,16 @@ function cardFab(p) {
 
 /* ---- Produção do dia: o que imprimir, agrupado por material e modelo ---- */
 function abaProducao() {
-  const L = S.pedidos.filter(p => ["recebido", "producao"].includes(p.status)).sort((a, b) => (b.urgente - a.urgente) || a.entrega.localeCompare(b.entrega));
-  if (!L.length) return `<div class="empty">Nada para produzir agora. Os pedidos recebidos aparecem aqui agrupados por material e modelo.</div>`;
+  // só o que já foi aprovado, na ordem de entrega
+  const L = S.pedidos.filter(aprovada).sort((a, b) => a.entrega.localeCompare(b.entrega) || (b.urgente - a.urgente) || a.id - b.id);
+  const semAprovar = S.pedidos.filter(p => p.status === "recebido" && !aprovada(p)).length;
+  const nota = semAprovar ? ` ${semAprovar} pedido${semAprovar > 1 ? "s" : ""} ainda sem aprovação não ${semAprovar > 1 ? "entram" : "entra"} aqui.` : "";
+  if (!L.length) return `<div class="empty">Nenhuma capa aprovada para produzir agora.${nota}</div>`;
   const G = {};
   L.forEach(p => { const k = p.produto === "popsocket" ? "PopSocket" : `${p.produto === "aveludada" ? "Aveludada" : "Transparente"} · ${p.celular}`; (G[k] ||= []).push(p); });
-  const grupos = Object.entries(G).sort((a, b) => a[0].localeCompare(b[0], "pt-BR"));
-  return `<div class="bar noprint"><span class="sub" style="flex:1">${L.length} pedido${L.length > 1 ? "s" : ""} para produzir · ${L.reduce((a, p) => a + p.qtd, 0)} unidades. Marque os que vão para a impressão agora.</span>
-   <button class="soft mini" id="imprimir">Imprimir ficha</button><button class="primary mini" id="iniciarSel">Começar produção dos marcados</button></div>
+  const grupos = Object.entries(G).sort((a, b) => a[1][0].entrega.localeCompare(b[1][0].entrega) || a[0].localeCompare(b[0], "pt-BR"));
+  return `<div class="bar noprint"><span class="sub" style="flex:1">${L.length} pedido${L.length > 1 ? "s" : ""} para produzir · ${L.reduce((a, p) => a + p.qtd, 0)} unidades, por data de entrega.${nota}</span>
+   <button class="soft mini" id="imprimir">Imprimir ficha</button>${L.some(p => p.status === "recebido") ? `<button class="primary mini" id="iniciarSel">Começar produção dos marcados</button>` : ""}</div>
    <div class="so-imprimir"><h2>Ficha de produção · ${fmtD(hoje())}</h2></div>
    ${grupos.map(([k, ps]) => `<section class="grupo"><h3>${esc(k)} <small>${ps.reduce((a, p) => a + p.qtd, 0)} un.</small></h3>
      ${ps.map(p => `<label class="ficha">${p.status === "recebido" ? `<input type="checkbox" data-sel="${p.id}" checked>` : `<span class="tag" style="background:var(--warn-soft);color:var(--warn)">Em produção</span>`}
